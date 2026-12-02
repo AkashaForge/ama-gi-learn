@@ -58,3 +58,5 @@ Desktop.ini
 .env
 .env.*
 !.env.example
+
+buildozer.spec
