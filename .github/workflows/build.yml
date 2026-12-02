@@ -60,6 +60,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system dependencies for Buildozer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential git zip unzip openjdk-17-jdk \
+            autoconf libtool pkg-config zlib1g-dev \
+            libncurses-dev libtinfo6 cmake libffi-dev libssl-dev \
+            automake ccache lld patch
+          pip install --upgrade pip
+          pip install buildozer cython==0.29.36 virtualenv
+
       - name: Cache Buildozer directory
         uses: actions/cache@v4
         with:
@@ -95,14 +110,11 @@ jobs:
           open("buildozer.spec", "w").write("\n".join(line.strip() for line in spec.splitlines()))
           '
 
-      - name: Build with Buildozer
-        uses: ArtemSBulgakov/buildozer-action@v1
-        id: buildozer
-        with:
-          command: buildozer android debug
-          buildozer_version: stable
+      - name: Build APK
+        run: |
+          yes | buildozer android debug
 
       - uses: actions/upload-artifact@v4
         with:
           name: TRIG-Android-APK
-          path: ${{ steps.buildozer.outputs.filename }}
+          path: bin/*.apk
