@@ -12,14 +12,17 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
           cache: pip
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install kivy[base]==2.3.2 sympy mpmath nuitka ordered-set zstandard
+          pip install "kivy[base]==2.3.1" sympy mpmath nuitka ordered-set zstandard
+
       - name: Compile with Nuitka
         shell: pwsh
         run: |
@@ -30,49 +33,52 @@ jobs:
             --show-progress `
             --assume-yes-for-downloads `
             --windows-console-mode=disable `
+            --follow-import-to=database,checker,formulas `
             --include-package=kivy `
             --include-package-data=kivy `
-            --nofollow-import-to=sympy,mpmath `
+            --include-package=kivy_deps `
+            --include-package-data=kivy_deps `
+            --include-package=sympy `
+            --include-package=mpmath `
             --output-dir=build `
             --output-filename=TRIG.exe `
             app.py
-      - name: Copy SymPy and Archive
+
+      - name: Archive Windows Build
         shell: pwsh
         run: |
-          $sympyDir = python -c "import sympy, os; print(os.path.dirname(sympy.__file__))"
-          $mpmathDir = python -c "import mpmath, os; print(os.path.dirname(mpmath.__file__))"
-          Copy-Item $sympyDir "build\app.dist\sympy" -Recurse -Force
-          Copy-Item $mpmathDir "build\app.dist\mpmath" -Recurse -Force
           Compress-Archive -Path "build\app.dist\*" -DestinationPath "build\TRIG-Windows.zip" -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: TRIG-Windows-Nuitka
           path: build/TRIG-Windows.zip
 
   android:
-    name: Android APK (Buildozer Action)
+    name: Android APK (Buildozer)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+
+      - name: Cache Buildozer directory
+        uses: actions/cache@v4
         with:
-          python-version: "3.11"
-      - name: Prepare main.py, vendor packages and buildozer.spec
+          path: .buildozer
+          key: ${{ runner.os }}-buildozer-${{ hashFiles('.github/workflows/*') }}
+
+      - name: Prepare main.py and buildozer.spec
         run: |
-          rm -rf buildozer.spec main.py vendor
-          mkdir -p vendor
-          pip install --no-cache-dir --target=./vendor sympy mpmath
-          printf "import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vendor'))\n" > main.py
-          cat app.py >> main.py
-          cat << 'EOF' > buildozer.spec
-          [app]
+          cp app.py main.py
+          python3 -c '
+          spec = """[app]
           title = TRIG
           package.name = trig
           package.domain = org.akashaforge
           source.dir = .
           source.include_exts = py,png,jpg,kv,atlas
+          source.exclude_dirs = tests, bin, .buildozer, .github, dist, build
           version = 1.0.0
-          requirements = python3,kivy,sqlite3
+          requirements = python3,kivy==2.3.1,sympy,mpmath,sqlite3
           orientation = portrait
           fullscreen = 0
           android.permissions =
@@ -85,15 +91,18 @@ jobs:
           [buildozer]
           log_level = 2
           warn_on_root = 1
-          EOF
+          """
+          open("buildozer.spec", "w").write("\n".join(line.strip() for line in spec.splitlines()))
+          '
+
       - name: Build with Buildozer
         uses: ArtemSBulgakov/buildozer-action@v1
         id: buildozer
         with:
           command: buildozer android debug
           buildozer_version: stable
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+
+      - uses: actions/upload-artifact@v4
         with:
           name: TRIG-Android-APK
           path: ${{ steps.buildozer.outputs.filename }}
