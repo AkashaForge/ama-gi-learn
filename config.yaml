@@ -1,0 +1,20 @@
+app:
+  name: TRIG
+  package: trig
+  version: 1.0.0
+  python: "3.12"
+  entrypoint: app.py
+
+windows:
+  compiler: Nuitka
+  mode: standalone
+  console: false
+  output: TRIG.exe
+  note: Distribute the complete app.dist directory, not the EXE alone.
+
+android:
+  packager: python-for-android
+  orchestrator: Buildozer
+  python: "3.11"
+  architecture: arm64-v8a
+  output: APK

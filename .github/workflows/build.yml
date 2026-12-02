@@ -1,0 +1,72 @@
+name: Build TRIG
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  windows:
+    name: Windows EXE (Nuitka)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt nuitka
+      - name: Compile with Nuitka
+        run: |
+          python -m nuitka `
+            --mode=standalone `
+            --windows-console-mode=disable `
+            --output-dir=build `
+            --output-filename=TRIG.exe `
+            --report=build/nuitka-report.xml `
+            app.py
+      - name: Archive standalone application
+        shell: pwsh
+        run: Compress-Archive -Path build/app.dist/* -DestinationPath build/TRIG-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TRIG-Windows-Nuitka
+          path: |
+            build/TRIG-Windows.zip
+            build/nuitka-report.xml
+
+  android:
+    name: Android APK (python-for-android)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git zip unzip \
+            build-essential autoconf libtool pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev \
+            libtinfo6 cmake libffi-dev libssl-dev \
+            libltdl-dev
+      - name: Install Buildozer
+        run: |
+          python -m pip install --upgrade pip
+          pip install buildozer cython==0.29.36
+      - name: Build APK
+        run: buildozer android debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TRIG-Android-APK
+          path: bin/*.apk
