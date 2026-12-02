@@ -19,15 +19,17 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt nuitka
+          pip install kivy sympy nuitka
       - name: Compile with Nuitka
         run: |
           python -m nuitka `
-            --mode=standalone `
+            --standalone `
             --windows-console-mode=disable `
+            --include-package=kivy `
+            --include-package-data=kivy `
+            --include-package=sympy `
             --output-dir=build `
             --output-filename=TRIG.exe `
-            --report=build/nuitka-report.xml `
             app.py
       - name: Archive standalone application
         shell: pwsh
@@ -35,9 +37,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: TRIG-Windows-Nuitka
-          path: |
-            build/TRIG-Windows.zip
-            build/nuitka-report.xml
+          path: build/TRIG-Windows.zip
 
   android:
     name: Android APK (python-for-android)
@@ -55,7 +55,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip \
+            git zip unzip openjdk-17-jdk \
             build-essential autoconf libtool pkg-config \
             zlib1g-dev libncurses5-dev libncursesw5-dev \
             libtinfo6 cmake libffi-dev libssl-dev \
@@ -64,8 +64,20 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install buildozer cython==0.29.36
+      - name: Prepare main.py and buildozer.spec
+        run: |
+          cp app.py main.py
+          if [ ! -f buildozer.spec ]; then
+            buildozer init
+            sed -i 's/^title = .*/title = TRIG/' buildozer.spec
+            sed -i 's/^package.name = .*/package.name = trig/' buildozer.spec
+            sed -i 's/^package.domain = .*/package.domain = org.akashaforge/' buildozer.spec
+            sed -i 's/^requirements = .*/requirements = python3,kivy,sympy,mpmath/' buildozer.spec
+            sed -i 's/^source.include_exts = .*/source.include_exts = py,png,jpg,kv,atlas,sqlite3/' buildozer.spec
+            sed -i 's/^#android.accept_sdk_license = False/android.accept_sdk_license = True/' buildozer.spec
+          fi
       - name: Build APK
-        run: buildozer android debug
+        run: yes | buildozer android debug
       - uses: actions/upload-artifact@v4
         with:
           name: TRIG-Android-APK

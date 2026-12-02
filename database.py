@@ -1,11 +1,24 @@
+import json
 import sqlite3
 from pathlib import Path
+from kivy.utils import platform
 from formulas import FORMULAS
+
 
 class FormulaDatabase:
     def __init__(self, path=None):
-        base = Path(__file__).resolve().parent
-        self.path = Path(path) if path else base / "trig_formulas.sqlite3"
+        if path:
+            self.path = Path(path)
+        elif platform == "android":
+            from kivy.app import App
+            app = App.get_running_app()
+            data_dir = Path(app.user_data_dir) if app else Path(".")
+            data_dir.mkdir(parents=True, exist_ok=True)
+            self.path = data_dir / "trig_formulas.sqlite3"
+        else:
+            base = Path(__file__).resolve().parent
+            self.path = base / "trig_formulas.sqlite3"
+
         self.conn = sqlite3.connect(str(self.path))
         self.conn.row_factory = sqlite3.Row
         self._create()
@@ -24,7 +37,6 @@ class FormulaDatabase:
         self.conn.commit()
 
     def _seed(self):
-        import json
         existing = self.conn.execute("SELECT COUNT(*) FROM formulas").fetchone()[0]
         if existing:
             return
