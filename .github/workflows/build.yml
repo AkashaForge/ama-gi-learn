@@ -12,88 +12,102 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/Nuitka/Nuitka
+          key: nuitka-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install kivy[base]==2.3.2 sympy mpmath nuitka ordered-set zstandard
+
       - name: Compile with Nuitka
         shell: pwsh
         run: |
           python -m nuitka `
             --standalone `
             --msvc=latest `
+            --lto=yes `
             --jobs=4 `
             --show-progress `
             --assume-yes-for-downloads `
             --windows-console-mode=disable `
             --include-package=kivy `
             --include-package-data=kivy `
-            --nofollow-import-to=sympy,mpmath `
             --output-dir=build `
             --output-filename=TRIG.exe `
             app.py
-      - name: Copy SymPy and Archive
+
+      - name: Archive Windows build
         shell: pwsh
         run: |
-          $sympyDir = python -c "import sympy, os; print(os.path.dirname(sympy.__file__))"
-          $mpmathDir = python -c "import mpmath, os; print(os.path.dirname(mpmath.__file__))"
-          Copy-Item $sympyDir "build\app.dist\sympy" -Recurse -Force
-          Copy-Item $mpmathDir "build\app.dist\mpmath" -Recurse -Force
           Compress-Archive -Path "build\app.dist\*" -DestinationPath "build\TRIG-Windows.zip" -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: TRIG-Windows-Nuitka
           path: build/TRIG-Windows.zip
 
   android:
-    name: Android APK (Buildozer Action)
-    runs-on: ubuntu-latest
+    name: Android APK (Buildozer)
+    runs-on: ubuntu-22.04
+    container:
+      image: kivy/buildozer:latest
+      options: --user root
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+
+      - uses: actions/cache@v4
         with:
-          python-version: "3.11"
-      - name: Prepare main.py, vendor packages and buildozer.spec
+          path: .buildozer
+          key: buildozer-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+
+      - name: Create buildozer.spec
         run: |
-          rm -rf buildozer.spec main.py vendor
-          mkdir -p vendor
-          pip install --no-cache-dir --target=./vendor sympy mpmath
-          printf "import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vendor'))\n" > main.py
-          cat app.py >> main.py
+          rm -f buildozer.spec main.py
+          cp app.py main.py
           cat << 'EOF' > buildozer.spec
           [app]
           title = TRIG
           package.name = trig
           package.domain = org.akashaforge
           source.dir = .
-          source.include_exts = py,png,jpg,kv,atlas
+          source.include_exts = py,png,jpg,kv,atlas,ttf
           version = 1.0.0
-          requirements = python3,kivy,sqlite3
+          requirements = python3,sqlite3,kivy==2.3.0,sympy,mpmath
           orientation = portrait
           fullscreen = 0
           android.permissions =
           android.api = 33
           android.minapi = 21
+          android.ndk = 25b
           android.accept_sdk_license = True
           android.archs = arm64-v8a
           android.allow_backup = True
 
           [buildozer]
           log_level = 2
-          warn_on_root = 1
+          warn_on_root = 0
           EOF
-      - name: Build with Buildozer
-        uses: ArtemSBulgakov/buildozer-action@v1
-        id: buildozer
-        with:
-          command: buildozer android debug
-          buildozer_version: stable
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+
+      - name: Build APK
+        run: buildozer android debug
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist_apk
+          find bin -name "*.apk" -exec cp {} dist_apk/ \;
+          ls -la dist_apk/
+
+      - uses: actions/upload-artifact@v4
         with:
           name: TRIG-Android-APK
-          path: ${{ steps.buildozer.outputs.filename }}
+          path: dist_apk/*.apk
+          if-no-files-found: error
