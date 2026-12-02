@@ -56,7 +56,7 @@ jobs:
 
   android:
     name: Android APK (Buildozer)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -69,9 +69,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential git zip unzip openjdk-17-jdk \
-            autoconf libtool pkg-config zlib1g-dev \
-            libncurses-dev libtinfo6 cmake libffi-dev libssl-dev \
-            automake ccache lld patch
+            autoconf automake autopoint gettext libtool libltdl-dev \
+            pkg-config zlib1g-dev libncurses-dev libtinfo6 \
+            cmake libffi-dev libssl-dev ccache lld patch
           pip install --upgrade pip
           pip install buildozer cython==0.29.36 virtualenv
 
@@ -79,7 +79,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .buildozer
-          key: ${{ runner.os }}-buildozer-${{ hashFiles('.github/workflows/*') }}
+          key: ubuntu24-buildozer-ndk25b-v2-${{ hashFiles('.github/workflows/*') }}
 
       - name: Prepare main.py and buildozer.spec
         run: |
@@ -99,6 +99,7 @@ jobs:
           android.permissions =
           android.api = 33
           android.minapi = 21
+          android.ndk = 25b
           android.accept_sdk_license = True
           android.archs = arm64-v8a
           android.allow_backup = True
@@ -112,6 +113,8 @@ jobs:
 
       - name: Build APK
         run: |
+          unset ANDROID_SDK_ROOT ANDROID_NDK_ROOT ANDROID_HOME
+          export CFLAGS="-Wno-error=implicit-function-declaration"
           yes | buildozer android debug
 
       - uses: actions/upload-artifact@v4
