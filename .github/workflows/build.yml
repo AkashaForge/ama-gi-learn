@@ -48,17 +48,16 @@ jobs:
         with:
           name: TRIG-Windows-Nuitka
           path: build/TRIG-Windows.zip
+          
   android:
     name: Android APK (Official Kivy Container)
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/kivy/buildozer:latest
-      options: --user root
     steps:
       - uses: actions/checkout@v4
       - name: Prepare environment and vendor packages
         run: |
-          git config --global --add safe.directory '*'
           rm -rf buildozer.spec main.py vendor
           mkdir -p vendor
           pip install --no-cache-dir --target=./vendor sympy mpmath
@@ -87,13 +86,13 @@ jobs:
 
           [buildozer]
           log_level = 2
-          warn_on_root = 0
+          warn_on_root = 1
           EOF
       - name: Build APK
         run: |
           if ! buildozer android debug > build.log 2>&1; then
-            echo "=== LAST 50 LINES OF BUILD LOG ==="
-            tail -n 50 build.log
+            echo "=== LAST 120 LINES OF BUILD LOG ==="
+            tail -n 120 build.log
             exit 1
           fi
       - name: Upload Log on Failure
