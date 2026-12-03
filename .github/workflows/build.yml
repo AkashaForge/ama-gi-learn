@@ -80,7 +80,7 @@ jobs:
             pkg-config zlib1g-dev libncurses-dev libtinfo6 \
             cmake libffi-dev libssl-dev ccache lld patch
           pip install --upgrade pip
-          pip install git+https://github.com cython==0.29.36 virtualenv
+          pip install buildozer cython==0.29.36 virtualenv
 
       - name: Cache Buildozer directory
         uses: actions/cache@v4
