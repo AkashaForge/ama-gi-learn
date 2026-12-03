@@ -34,16 +34,35 @@ class FormulaDatabase:
                 alternatives TEXT NOT NULL DEFAULT ''
             )
         """)
+        self.conn.execute("""
+            CREATE TABLE IF NOT EXISTS progress (
+                formula_name TEXT PRIMARY KEY,
+                solved_count INTEGER NOT NULL DEFAULT 0,
+                wrong_count INTEGER NOT NULL DEFAULT 0
+            )
+        """)
         self.conn.commit()
 
     def _seed(self):
-        existing = self.conn.execute("SELECT COUNT(*) FROM formulas").fetchone()[0]
-        if existing:
-            return
+        # Automatically inserts new formulas and updates existing ones on app update.
         self.conn.executemany(
-            "INSERT INTO formulas(name, section, canonical, alternatives) VALUES (?, ?, ?, ?)",
+            """
+            INSERT INTO formulas(name, section, canonical, alternatives)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(name) DO UPDATE SET
+                section = excluded.section,
+                canonical = excluded.canonical,
+                alternatives = excluded.alternatives
+            """,
             [(n, s, c, json.dumps(a, ensure_ascii=False)) for n, s, c, a in FORMULAS]
         )
+        valid_names = [n for n, _, _, _ in FORMULAS]
+        if valid_names:
+            placeholders = ",".join("?" for _ in valid_names)
+            self.conn.execute(
+                f"DELETE FROM formulas WHERE name NOT IN ({placeholders})",
+                valid_names
+            )
         self.conn.commit()
 
     def all(self):
@@ -57,6 +76,23 @@ class FormulaDatabase:
 
     def sections(self):
         return [r[0] for r in self.conn.execute("SELECT DISTINCT section FROM formulas ORDER BY section")]
+
+    def record_result(self, formula_name, success):
+        if success:
+            self.conn.execute("""
+                INSERT INTO progress(formula_name, solved_count, wrong_count)
+                VALUES (?, 1, 0)
+                ON CONFLICT(formula_name) DO UPDATE SET
+                    solved_count = solved_count + 1
+            """, (formula_name,))
+        else:
+            self.conn.execute("""
+                INSERT INTO progress(formula_name, solved_count, wrong_count)
+                VALUES (?, 0, 1)
+                ON CONFLICT(formula_name) DO UPDATE SET
+                    wrong_count = wrong_count + 1
+            """, (formula_name,))
+        self.conn.commit()
 
     def close(self):
         self.conn.close()
