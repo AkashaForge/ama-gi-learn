@@ -86,7 +86,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .buildozer
-          key: ubuntu24-buildozer-py311-api36-ndk25b-${{ hashFiles('.github/workflows/*') }}
+          key: ubuntu24-buildozer-py311-api36-ndk25b-v2-${{ hashFiles('.github/workflows/*') }}
 
       - name: Prepare main.py and buildozer.spec
         run: |
@@ -100,7 +100,7 @@ jobs:
           source.include_exts = py,png,jpg,kv,atlas
           source.exclude_dirs = tests, bin, .buildozer, .github, dist, build
           version = 1.0.0
-          requirements = python3==3.11.5,kivy==2.3.1,sympy,mpmath,sqlite3
+          requirements = hostpython3==3.11.5,python3==3.11.5,kivy==2.3.1,sympy,mpmath,sqlite3
           orientation = portrait
           fullscreen = 0
           android.permissions =
