@@ -65,23 +65,14 @@ class AchievementRow(BoxLayout):
 
         text_col = BoxLayout(orientation="vertical", spacing=dp(3))
         t_lbl = Label(
-            text=title,
-            font_name=FONT_UI,
-            font_size=sp(14),
-            bold=True,
-            color=theme["ink"] if unlocked else theme["muted"],
-            halign="left",
-            valign="bottom",
+            text=title, font_name=FONT_UI, font_size=sp(14), bold=True,
+            color=theme["ink"] if unlocked else theme["muted"], halign="left", valign="bottom"
         )
         t_lbl.bind(size=lambda i, v: setattr(i, "text_size", (v[0], None)))
 
         d_lbl = Label(
-            text=desc,
-            font_name=FONT_UI,
-            font_size=sp(12),
-            color=theme["muted"],
-            halign="left",
-            valign="top",
+            text=desc, font_name=FONT_UI, font_size=sp(12),
+            color=theme["muted"], halign="left", valign="top"
         )
         d_lbl.bind(size=lambda i, v: setattr(i, "text_size", (v[0], None)))
 
@@ -261,34 +252,16 @@ class TrigGlassApp(App):
 
     def label(self, text, size=14, color=None, bold=False, height=None, halign="left", mono=False, **kwargs):
         w = Label(
-            text=text,
-            font_name=FONT_MATH if mono else FONT_UI,
-            font_size=sp(size),
-            color=color if color is not None else self.T["ink"],
-            bold=bold,
-            halign=halign,
-            valign="middle",
-            size_hint_y=None,
-            height=dp(height if height is not None else size * 1.6),
-            **kwargs
+            text=text, font_name=FONT_MATH if mono else FONT_UI, font_size=sp(size),
+            color=color if color is not None else self.T["ink"], bold=bold,
+            halign=halign, valign="middle", size_hint_y=None,
+            height=dp(height if height is not None else size * 1.6), **kwargs
         )
         w.bind(size=lambda inst, val: setattr(inst, "text_size", (max(dp(1), val[0]), None)))
         return w
 
     def _back_link(self, text, callback):
-        btn = TapButton(
-            self.T,
-            tone="group",
-            text=text,
-            font_size=14,
-            bold=True,
-            button_height=36,
-            halign="left",
-            pad_x=0,
-            on_release=callback,
-        )
-        btn._bg_c.rgba = (0, 0, 0, 0)
-        btn._bg_idle = (0, 0, 0, 0)
+        btn = TapButton(self.T, tone="clear", text=text, font_size=14, bold=True, button_height=36, halign="left", pad_x=0, on_release=callback)
         btn.color = self.T["muted"]
         return btn
     def rebuild_header(self):
@@ -382,20 +355,10 @@ class TrigGlassApp(App):
         self.answer = TextInput(
             text=pretty_math(answer_text) if is_sci else raw_math(answer_text),
             hint_text="Введи правую часть" if is_sci else "Печатай с клавиатуры",
-            multiline=False,
-            readonly=is_sci,
-            font_name=FONT_MATH,
-            font_size=sp(19),
-            foreground_color=self.T["ink"],
-            hint_text_color=self.T["muted"],
-            cursor_color=self.T["ink"],
-            background_normal="",
-            background_active="",
-            background_color=self.T["group"],
-            padding=[dp(12), dp(14)],
-            size_hint_y=None,
-            height=dp(54),
-            write_tab=False,
+            multiline=False, readonly=is_sci, font_name=FONT_MATH, font_size=sp(19),
+            foreground_color=self.T["ink"], hint_text_color=self.T["muted"], cursor_color=self.T["ink"],
+            background_normal="", background_active="", background_color=self.T["group"],
+            padding=[dp(12), dp(14)], size_hint_y=None, height=dp(54), write_tab=False,
         )
         self.body.add_widget(self.answer)
         self.feedback = self.label("", 13, self.T["muted"], False, 24)
