@@ -6,7 +6,7 @@ from kivy.animation import Animation
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.window import Window
-from kivy.graphics import Color, Line, RoundedRectangle
+from kivy.graphics import Color, Line
 from kivy.metrics import dp, sp
 from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.boxlayout import BoxLayout
@@ -22,7 +22,8 @@ from checker import FormulaChecker
 from database import FormulaDatabase
 from ui_glass import (
     ACHIEVEMENTS, FONT_MAIN, THEMES,
-    AmbientBackdrop, LiquidButton, LiquidCard, pretty_math
+    AmbientBackdrop, IconPillButton, LiquidButton, LiquidCard,
+    pretty_math, raw_math
 )
 
 
@@ -60,7 +61,7 @@ class TrigGlassApp(App):
             padding=[dp(16), dp(26), dp(16), dp(14)],
             spacing=dp(10)
         )
-        self.header_box = BoxLayout(size_hint_y=None, height=dp(48))
+        self.header_box = BoxLayout(size_hint_y=None, height=dp(46))
         self.root_box.add_widget(self.header_box)
 
         self.body_scroll = ScrollView(do_scroll_x=False, bar_width=dp(3), scroll_type=["bars", "content"])
@@ -253,21 +254,21 @@ class TrigGlassApp(App):
         row.add_widget(self.label("TRIG.", 24, self.T["ink"], True, 42))
         row.add_widget(Widget())
         streak = self._get_stat("streak")
-        row.add_widget(LiquidButton(
-            self.T, text=f"СЕРИЯ {streak}", font_size=11, button_height=36, radius=18,
-            size_hint_x=None, width=dp(88), on_release=lambda *_: self.show_achievements()
+        row.add_widget(IconPillButton(
+            self.T, icon_name="bolt", count_text=str(streak), button_height=38,
+            size_hint_x=None, width=dp(66), on_release=lambda *_: self.show_achievements()
         ))
-        mode_lbl = "СВЕТ" if self.theme_name == "dark" else "ТЬМА"
-        row.add_widget(LiquidButton(
-            self.T, text=mode_lbl, font_size=11, button_height=36, radius=18,
-            size_hint_x=None, width=dp(68), on_release=lambda *_: self.toggle_theme()
+        theme_icon = "sun" if self.theme_name == "dark" else "moon"
+        row.add_widget(IconPillButton(
+            self.T, icon_name=theme_icon, count_text="", button_height=38,
+            size_hint_x=None, width=dp(44), on_release=lambda *_: self.toggle_theme()
         ))
         self.header_box.add_widget(row)
     def reset_body(self):
         self.body.clear_widgets()
         self.body_scroll.scroll_y = 1.0
 
-    def set_footer(self, widgets, height=56):
+    def set_footer(self, widgets, height=54):
         self.footer.clear_widgets()
         self.footer.height = dp(height if widgets else 0)
         for w in widgets:
@@ -362,16 +363,17 @@ class TrigGlassApp(App):
         self.used_hint = False
         self.reset_body()
 
-        card = LiquidCard(self.T, orientation="vertical", padding=dp(14), spacing=dp(4), size_hint_y=None, height=dp(102))
+        card = LiquidCard(self.T, orientation="vertical", padding=dp(14), spacing=dp(4), size_hint_y=None, height=dp(104))
         tag = f"СЕТ 10  ·  {self.queue_index + 1} / {len(self.queue)}" if random_mode else formula["section"].upper()
         card.add_widget(self.label(tag, 10, self.T["muted"], True, 18))
-        card.add_widget(self.label(formula["name"], 20, self.T["ink"], True, 32))
-        card.add_widget(self.label(f"{pretty_math(formula['canonical'])}  =  ?", 15, self.T["muted"], False, 24))
+        card.add_widget(self.label(formula["name"], 19, self.T["ink"], True, 32))
+        card.add_widget(self.label(f"{pretty_math(formula['canonical'])}  =  ?", 14, self.T["muted"], False, 24))
         self.body.add_widget(card)
 
         is_sci = self.input_mode == "scientific"
+        shown_answer = pretty_math(answer_text) if is_sci else raw_math(answer_text)
         self.answer = TextInput(
-            text=answer_text, hint_text="Нажимай кнопки ниже" if is_sci else "Печатай с клавиатуры",
+            text=shown_answer, hint_text="Нажимай кнопки ниже" if is_sci else "Печатай с клавиатуры",
             multiline=False, readonly=is_sci, font_name=FONT_MAIN, font_size=sp(19),
             foreground_color=self.T["ink"], hint_text_color=self.T["muted"], cursor_color=self.T["ink"],
             selection_color=(0.5, 0.5, 0.5, 0.25), background_normal="", background_active="",
@@ -381,8 +383,8 @@ class TrigGlassApp(App):
             self._bd_c = Color(*self.T["rim_outer"])
             self._bd_l = Line(width=dp(1.3))
         self.answer.bind(
-            pos=lambda i, _: setattr(self._bd_l, "rounded_rectangle", (i.x, i.y, i.width, i.height, dp(16))),
-            size=lambda i, _: setattr(self._bd_l, "rounded_rectangle", (i.x, i.y, i.width, i.height, dp(16)))
+            pos=lambda i, _: setattr(self._bd_l, "rounded_rectangle", (i.x, i.y, i.width, i.height, dp(16), 36)),
+            size=lambda i, _: setattr(self._bd_l, "rounded_rectangle", (i.x, i.y, i.width, i.height, dp(16), 36))
         )
         self.body.add_widget(self.answer)
 
@@ -422,7 +424,7 @@ class TrigGlassApp(App):
     def _add_keyboard(self):
         keys = [
             ["7", "8", "9", "DEL"], ["4", "5", "6", "("], ["1", "2", "3", ")"], ["0", ".", "+", "−"],
-            ["×", "÷", "^", "π"], ["sin(", "cos(", "tan(", "cot("], ["sqrt(", "asin(", "acos(", "atan("], ["a", "b", "x", "1/"],
+            ["·", "÷", "²", "π"], ["sin(", "cos(", "tan(", "cot("], ["√(", "asin(", "acos(", "atan("], ["a", "b", "x", "^"],
         ]
         grid = GridLayout(cols=4, spacing=dp(6), size_hint_y=None, row_default_height=dp(44), row_force_default=True)
         grid.bind(minimum_height=grid.setter("height"))
@@ -437,11 +439,10 @@ class TrigGlassApp(App):
         if key == "DEL":
             self.answer.text = self.answer.text[:-1]
             return self._focus_answer()
-        val = {"−": "-", "×": "*", "÷": "/", "π": "pi"}.get(key, key)
         if self.input_mode == "scientific":
-            self.answer.text += val
+            self.answer.text += key
         else:
-            self.answer.insert_text(val)
+            self.answer.insert_text(raw_math(key))
             self._focus_answer()
 
     def reveal_answer(self):
@@ -450,7 +451,7 @@ class TrigGlassApp(App):
         self.used_hint = True
         alts = json.loads(self.current.get("alternatives") or "[]")
         sol = alts[0] if alts else self.current["canonical"]
-        self.answer.text = sol
+        self.answer.text = pretty_math(sol) if self.input_mode == "scientific" else sol
         self.feedback.color = self.T["muted"]
         self.feedback.text = f"Эталон: {pretty_math(sol)}"
 
@@ -461,7 +462,7 @@ class TrigGlassApp(App):
         self._focus_answer()
 
     def check_answer(self):
-        ok, msg = self.checker.check(self.answer.text, self.current)
+        ok, msg = self.checker.check(raw_math(self.answer.text), self.current)
         self.feedback.color = self.T["ok"] if ok else self.T["err"]
         self.feedback.text = msg
         self._bd_c.rgba = self.T["ok"] if ok else self.T["err"]
