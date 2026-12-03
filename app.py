@@ -27,8 +27,6 @@ from ui_native import (
 
 
 class AchievementRow(BoxLayout):
-    """Чистая двухуровневая карточка достижения."""
-
     def __init__(self, theme, title, desc, unlocked, **kwargs):
         super().__init__(
             orientation="horizontal",
@@ -94,13 +92,9 @@ class TrigNativeApp(App):
         self.root_box.add_widget(self.header_box)
 
         self.body_scroll = ScrollView(do_scroll_x=False, bar_width=dp(3), scroll_type=["bars", "content"])
-        self.scroll_anchor = AnchorLayout(anchor_x="center", anchor_y="top", size_hint_y=None)
         self.body = BoxLayout(orientation="vertical", spacing=dp(8), size_hint_y=None)
-        self.body.bind(minimum_height=self._sync_scroll_height)
-        self.body_scroll.bind(height=self._sync_scroll_height)
-
-        self.scroll_anchor.add_widget(self.body)
-        self.body_scroll.add_widget(self.scroll_anchor)
+        self.body.bind(minimum_height=self.body.setter("height"))
+        self.body_scroll.add_widget(self.body)
         self.root_box.add_widget(self.body_scroll)
 
         self.footer = BoxLayout(orientation="horizontal", size_hint_y=None, height=dp(0), spacing=dp(8))
@@ -223,10 +217,6 @@ class TrigNativeApp(App):
                 autoclass("org.kivy.android.PythonActivity").mActivity.moveTaskToBack(True)
             except Exception:
                 pass
-
-    def _sync_scroll_height(self, *_):
-        self.body.height = self.body.minimum_height
-        self.scroll_anchor.height = max(self.body_scroll.height, self.body.minimum_height)
 
     def _go_back(self):
         now = time.monotonic()
