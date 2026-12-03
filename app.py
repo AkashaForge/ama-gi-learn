@@ -1,5 +1,6 @@
 import json
 import random
+import time
 
 from kivy.app import App
 from kivy.clock import Clock
@@ -14,6 +15,7 @@ from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
+from kivy.utils import platform
 
 from database import FormulaDatabase
 from checker import FormulaChecker
@@ -80,8 +82,6 @@ class FlatButton(Button):
     def _update_border(self, *_):
         if hasattr(self, "_border"):
             self._border.rectangle = (self.x, self.y, self.width, self.height)
-
-
 class Rule(Widget):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -94,6 +94,8 @@ class Rule(Widget):
 
     def _draw(self, *_):
         self._line.points = [self.x, self.y, self.x + self.width, self.y]
+
+
 class TrigSwissApp(App):
     title = "TRIG."
 
@@ -108,9 +110,11 @@ class TrigSwissApp(App):
         self.input_mode = "scientific"
         self.queue = []
         self.queue_index = 0
+        self._last_back_time = 0.0
 
         Window.bind(
             on_keyboard=self._on_keyboard,
+            on_key_down=self._on_key_down,
             on_request_close=self._on_request_close
         )
 
@@ -152,8 +156,48 @@ class TrigSwissApp(App):
         )
         self.root_box.add_widget(self.footer)
 
+        self._register_android_back_callback()
         self.show_home()
         return self.root_box
+    def _register_android_back_callback(self):
+        if platform != "android":
+            return
+        try:
+            from jnius import autoclass, PythonJavaClass, java_method
+
+            BuildVersion = autoclass("android.os.Build$VERSION")
+            if BuildVersion.SDK_INT < 33:
+                return
+
+            PythonActivity = autoclass("org.kivy.android.PythonActivity")
+            activity = PythonActivity.mActivity
+            dispatcher = activity.getOnBackInvokedDispatcher()
+
+            class BackCallback(PythonJavaClass):
+                __javainterfaces__ = ["android/window/OnBackInvokedCallback"]
+                __javacontext__ = "app"
+
+                def __init__(self, handler):
+                    super().__init__()
+                    self.handler = handler
+
+                @java_method("()V")
+                def onBackInvoked(self):
+                    Clock.schedule_once(lambda _dt: self.handler(), 0)
+
+            self._android_back_cb = BackCallback(self._handle_android_back)
+            dispatcher.registerOnBackInvokedCallback(0, self._android_back_cb)
+        except Exception:
+            pass
+
+    def _handle_android_back(self):
+        if not self._go_back():
+            try:
+                from jnius import autoclass
+                PythonActivity = autoclass("org.kivy.android.PythonActivity")
+                PythonActivity.mActivity.moveTaskToBack(True)
+            except Exception:
+                pass
 
     def _sync_scroll_height(self, *_):
         viewport_h = self.body_scroll.height
@@ -162,6 +206,11 @@ class TrigSwissApp(App):
         self.scroll_anchor.height = max(viewport_h, content_h)
 
     def _go_back(self):
+        now = time.monotonic()
+        if now - self._last_back_time < 0.25:
+            return True
+        self._last_back_time = now
+
         if self.screen_state == "formula":
             if self.random_mode:
                 self.show_home()
@@ -173,13 +222,19 @@ class TrigSwissApp(App):
             return True
         return False
 
-    def _on_keyboard(self, _window, key, *_args):
-        if key in (27, 1073742094):
+    def _on_keyboard(self, _window, key, scancode=None, *_args):
+        if key in (27, 4, 270, 1073742094) or scancode in (4, 270):
+            return self._go_back()
+        return False
+
+    def _on_key_down(self, _window, key, scancode=None, *_args):
+        if key in (27, 4, 270, 1073742094) or scancode in (4, 270):
             return self._go_back()
         return False
 
     def _on_request_close(self, *_args):
         return self._go_back()
+
     def label(self, text, size=14, color=INK, bold=False, height=None,
               halign="left", **kwargs):
         widget = Label(
@@ -198,7 +253,6 @@ class TrigSwissApp(App):
             inst, "text_size", (max(dp(1), val[0]), None)
         ))
         return widget
-
     def header(self):
         top = BoxLayout(
             orientation="vertical",
@@ -285,6 +339,7 @@ class TrigSwissApp(App):
                 on_release=lambda _, s=section: self.show_catalog(s)
             )
             self.body.add_widget(button)
+
     def show_catalog(self, section=None):
         self.screen_state = "catalog"
         self.current = None
@@ -317,7 +372,6 @@ class TrigSwissApp(App):
                     f, random_mode=False, section_back=section
                 )
             ))
-
     def start_random(self):
         pool = self.formulas[:]
         random.shuffle(pool)
@@ -375,6 +429,7 @@ class TrigSwissApp(App):
 
         self.feedback = self.label("", 13, GREEN, False, 34)
         self.body.add_widget(self.feedback)
+
         mode_row = BoxLayout(
             orientation="horizontal",
             size_hint_y=None,
@@ -607,3 +662,4 @@ class TrigSwissApp(App):
 
 if __name__ == "__main__":
     TrigSwissApp().run()
+    
