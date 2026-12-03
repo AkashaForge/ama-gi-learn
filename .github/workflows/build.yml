@@ -110,6 +110,8 @@ jobs:
           android.accept_sdk_license = True
           android.archs = arm64-v8a
           android.allow_backup = True
+          android.enable_androidx = True
+          android.manifest.application_attrs = android:enableOnBackInvokedCallback="false"
 
           [buildozer]
           log_level = 2
@@ -117,6 +119,7 @@ jobs:
           """
           open("buildozer.spec", "w").write("\n".join(line.strip() for line in spec.splitlines()))
           '
+
 
       - name: Build APK
         run: |
