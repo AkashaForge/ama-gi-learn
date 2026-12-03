@@ -1,5 +1,4 @@
 import math
-import os
 import re
 from pathlib import Path
 
@@ -9,6 +8,7 @@ from kivy.graphics import Color, Ellipse, Line, RoundedRectangle
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
+from kivy.uix.label import Label
 from kivy.uix.widget import Widget
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -21,21 +21,13 @@ def register_fonts():
     mono_med = FONTS_DIR / "JetBrainsMono-Medium.ttf"
 
     if inter_reg.exists() and inter_bold.exists():
-        LabelBase.register(
-            name="UI",
-            fn_regular=str(inter_reg),
-            fn_bold=str(inter_bold),
-        )
+        LabelBase.register(name="UI", fn_regular=str(inter_reg), fn_bold=str(inter_bold))
         ui_font = "UI"
     else:
         ui_font = "DejaVuSans"
 
     if mono_med.exists():
-        LabelBase.register(
-            name="MathMono",
-            fn_regular=str(mono_med),
-            fn_bold=str(mono_med),
-        )
+        LabelBase.register(name="MathMono", fn_regular=str(mono_med), fn_bold=str(mono_med))
         math_font = "MathMono"
     else:
         math_font = ui_font
@@ -81,6 +73,7 @@ THEMES = {
         "err_fg": (0.84, 0.16, 0.13, 1.0),
     },
 }
+
 ACHIEVEMENTS = [
     ("first_step", "Первый шаг", "Решить 1 формулу без подсказки"),
     ("clean_10", "Без права на ошибку", "Пройти сет из 10 формул чисто"),
@@ -91,8 +84,6 @@ ACHIEVEMENTS = [
     ("section_pro", "Мастер раздела", "Закрыть полностью любой раздел"),
     ("night_owl", "Ночной режим", "Решить 10 формул в тёмной теме"),
 ]
-
-
 def pretty_math(expr):
     s = expr.replace("**2", "²").replace("**3", "³")
     s = re.sub(r"\*\*(\d+)", r"^\1", s)
@@ -157,6 +148,19 @@ class VectorIcon(Widget):
                     cx + r * 0.14, cy + r * 1.05,
                 ]
                 Line(points=pts, width=dp(1.45), joint="miter")
+            elif self.icon_name == "trophy":
+                Line(
+                    points=[
+                        cx - r * 0.65, cy + r * 0.85,
+                        cx + r * 0.65, cy + r * 0.85,
+                        cx + r * 0.45, cy - r * 0.05,
+                        cx - r * 0.45, cy - r * 0.05,
+                        cx - r * 0.65, cy + r * 0.85,
+                    ],
+                    width=dp(1.4),
+                )
+                Line(points=[cx, cy - r * 0.05, cx, cy - r * 0.75], width=dp(1.4))
+                Line(points=[cx - r * 0.45, cy - r * 0.75, cx + r * 0.45, cy - r * 0.75], width=dp(1.5), cap="round")
 class TapButton(Button):
     """Borderless tactile button with smooth press flash."""
 
@@ -215,25 +219,33 @@ class TapButton(Button):
 
 
 class IconPill(TapButton):
-    """Compact pill button with a crisp vector icon."""
+    """Compact pill button with a crisp vector icon and right-aligned text."""
 
     def __init__(self, theme, icon_name, count_text="", button_height=36, **kwargs):
+        has_text = bool(count_text.strip())
         super().__init__(
-            theme, tone="group", font_name=FONT_UI, font_size=13,
-            bold=True, button_height=button_height, radius=18, pad_x=8, **kwargs
+            theme,
+            tone="group",
+            font_name=FONT_UI,
+            font_size=13,
+            bold=True,
+            button_height=button_height,
+            radius=18,
+            halign="right" if has_text else "center",
+            pad_x=12 if has_text else 0,
+            **kwargs
         )
-        self.text = f"     {count_text}" if count_text else ""
+        self.text = count_text
         self.icon = VectorIcon(icon_name=icon_name, color=theme["ink"], bg_color=theme["group"], icon_size=15)
         self.add_widget(self.icon)
         self.bind(pos=self._place_icon, size=self._place_icon)
 
     def _place_icon(self, *_):
         if self.text.strip():
-            self.icon.center = (self.x + dp(17), self.center_y)
+            self.icon.center = (self.x + dp(18), self.center_y)
         else:
-            self.icon.center = self.center
-class GroupedSection(BoxLayout):
-    """iOS-style grouped container with inset hairline dividers and no outer border."""
+   class GroupedSection(BoxLayout):
+    """iOS-style grouped container with flat rows and inset hairline dividers."""
 
     def __init__(self, theme, radius=14, **kwargs):
         super().__init__(orientation="vertical", size_hint_y=None, **kwargs)
@@ -243,8 +255,6 @@ class GroupedSection(BoxLayout):
         with self.canvas.before:
             self._bg_c = Color(*theme["group"])
             self._bg_r = RoundedRectangle(radius=[self.radius], segments=32)
-        with self.canvas.after:
-            self._sep_c = Color(*theme["sep"])
         self.bind(pos=self._sync, size=self._sync, minimum_height=self._update_h)
 
     def _update_h(self, *_):
@@ -252,23 +262,35 @@ class GroupedSection(BoxLayout):
 
     def add_row(self, title, detail="", on_release=None, dimmed=False):
         row_btn = TapButton(
-            self.theme, tone="group", font_name=FONT_UI, font_size=15,
-            button_height=50, radius=12, halign="left", pad_x=16,
-            text=title, on_release=on_release
+            self.theme,
+            tone="group",
+            font_name=FONT_UI,
+            font_size=15,
+            button_height=50,
+            radius=0,
+            halign="left",
+            pad_x=16,
+            text=title,
+            on_release=on_release,
         )
+        row_btn._bg_idle = (0, 0, 0, 0)
+        row_btn._bg_c.rgba = (0, 0, 0, 0)
         if dimmed:
             row_btn.color = self.theme["muted"]
         if detail:
-            from kivy.uix.label import Label
             det = Label(
-                text=detail, font_name=FONT_UI, font_size=sp(14),
-                color=self.theme["muted"], halign="right", valign="middle"
+                text=detail,
+                font_name=FONT_UI,
+                font_size=sp(14),
+                color=self.theme["muted"],
+                halign="right",
+                valign="middle",
             )
             det.bind(size=lambda i, v: setattr(i, "text_size", (v[0], None)))
             row_btn.add_widget(det)
             row_btn.bind(
                 pos=lambda i, _: setattr(det, "pos", (i.x + dp(16), i.y)),
-                size=lambda i, _: setattr(det, "size", (max(dp(1), i.width - dp(32)), i.height))
+                size=lambda i, _: setattr(det, "size", (max(dp(1), i.width - dp(32)), i.height)),
             )
         self._rows.append(row_btn)
         self.add_widget(row_btn)
@@ -281,20 +303,20 @@ class GroupedSection(BoxLayout):
         with self.canvas.after:
             Color(*self.theme["sep"])
             for row in self._rows[:-1]:
-                Line(points=[row.x + dp(16), row.y, row.right, row.y], width=dp(0.8))
+                Line(points=[row.x + dp(16), row.y, row.right - dp(16), row.y], width=dp(0.8))
 
 
 class ThinProgress(Widget):
     def __init__(self, theme, ratio=0.0, **kwargs):
         super().__init__(**kwargs)
         self.size_hint_y = None
-        self.height = dp(4)
+        self.height = dp(5)
         self.ratio = max(0.0, min(1.0, ratio))
         with self.canvas:
             Color(*theme["sep"])
-            self._track = RoundedRectangle(radius=[dp(2)])
-            Color(*theme["ink"])
-            self._fill = RoundedRectangle(radius=[dp(2)])
+            self._track = RoundedRectangle(radius=[dp(2.5)])
+            Color(*theme["ok_fg"])
+            self._fill = RoundedRectangle(radius=[dp(2.5)])
         self.bind(pos=self._draw, size=self._draw)
 
     def _draw(self, *_):
@@ -302,10 +324,4 @@ class ThinProgress(Widget):
         self._track.size = self.size
         self._fill.pos = self.pos
         self._fill.size = (self.width * self.ratio, self.height)
-# В методе VectorIcon._draw внутри ui_native.py добавь ветку elif:
-            elif self.icon_name == "trophy":
-                Line(points=[cx - r * 0.65, cy + r * 0.85, cx + r * 0.65, cy + r * 0.85,
-                             cx + r * 0.45, cy - r * 0.05, cx - r * 0.45, cy - r * 0.05,
-                             cx - r * 0.65, cy + r * 0.85], width=dp(1.4))
-                Line(points=[cx, cy - r * 0.05, cx, cy - r * 0.75], width=dp(1.4))
-                Line(points=[cx - r * 0.45, cy - r * 0.75, cx + r * 0.45, cy - r * 0.75], width=dp(1.5), cap="round")
+         self.icon.center = self.center
