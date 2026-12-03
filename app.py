@@ -82,6 +82,8 @@ class FlatButton(Button):
     def _update_border(self, *_):
         if hasattr(self, "_border"):
             self._border.rectangle = (self.x, self.y, self.width, self.height)
+
+
 class Rule(Widget):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -94,8 +96,6 @@ class Rule(Widget):
 
     def _draw(self, *_):
         self._line.points = [self.x, self.y, self.x + self.width, self.y]
-
-
 class TrigSwissApp(App):
     title = "TRIG."
 
@@ -114,7 +114,6 @@ class TrigSwissApp(App):
 
         Window.bind(
             on_keyboard=self._on_keyboard,
-            on_key_down=self._on_key_down,
             on_request_close=self._on_request_close
         )
 
@@ -223,18 +222,14 @@ class TrigSwissApp(App):
         return False
 
     def _on_keyboard(self, _window, key, scancode=None, *_args):
-        if key in (27, 4, 270, 1073742094) or scancode in (4, 270):
-            return self._go_back()
-        return False
-
-    def _on_key_down(self, _window, key, scancode=None, *_args):
-        if key in (27, 4, 270, 1073742094) or scancode in (4, 270):
+        if key in (27, 1073742094):
             return self._go_back()
         return False
 
     def _on_request_close(self, *_args):
-        return self._go_back()
-
+        if platform == "android":
+            return self._go_back()
+        return False
     def label(self, text, size=14, color=INK, bold=False, height=None,
               halign="left", **kwargs):
         widget = Label(
@@ -253,6 +248,7 @@ class TrigSwissApp(App):
             inst, "text_size", (max(dp(1), val[0]), None)
         ))
         return widget
+
     def header(self):
         top = BoxLayout(
             orientation="vertical",
@@ -339,7 +335,6 @@ class TrigSwissApp(App):
                 on_release=lambda _, s=section: self.show_catalog(s)
             )
             self.body.add_widget(button)
-
     def show_catalog(self, section=None):
         self.screen_state = "catalog"
         self.current = None
@@ -372,6 +367,7 @@ class TrigSwissApp(App):
                     f, random_mode=False, section_back=section
                 )
             ))
+
     def start_random(self):
         pool = self.formulas[:]
         random.shuffle(pool)
@@ -429,7 +425,6 @@ class TrigSwissApp(App):
 
         self.feedback = self.label("", 13, GREEN, False, 34)
         self.body.add_widget(self.feedback)
-
         mode_row = BoxLayout(
             orientation="horizontal",
             size_hint_y=None,
@@ -662,4 +657,3 @@ class TrigSwissApp(App):
 
 if __name__ == "__main__":
     TrigSwissApp().run()
-    
