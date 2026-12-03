@@ -302,3 +302,10 @@ class ThinProgress(Widget):
         self._track.size = self.size
         self._fill.pos = self.pos
         self._fill.size = (self.width * self.ratio, self.height)
+# В методе VectorIcon._draw внутри ui_native.py добавь ветку elif:
+            elif self.icon_name == "trophy":
+                Line(points=[cx - r * 0.65, cy + r * 0.85, cx + r * 0.65, cy + r * 0.85,
+                             cx + r * 0.45, cy - r * 0.05, cx - r * 0.45, cy - r * 0.05,
+                             cx - r * 0.65, cy + r * 0.85], width=dp(1.4))
+                Line(points=[cx, cy - r * 0.05, cx, cy - r * 0.75], width=dp(1.4))
+                Line(points=[cx - r * 0.45, cy - r * 0.75, cx + r * 0.45, cy - r * 0.75], width=dp(1.5), cap="round")
