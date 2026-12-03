@@ -162,7 +162,9 @@ class TrigGlassApp(App):
     def _unlock(self, code):
         if code not in self._unlocked_set():
             self.db.conn.execute("INSERT INTO achievements(code, unlocked_at) VALUES(?, ?)", (code, int(time.time())))
-      def _evaluate_achievements(self, round_done=False, elapsed=0):
+            self.db.conn.commit()
+
+    def _evaluate_achievements(self, round_done=False, elapsed=0):
         solved = {r["formula_name"] for r in self.db.conn.execute("SELECT formula_name FROM progress WHERE solved_count > 0").fetchall()}
         total = len(self.formulas)
         if len(solved) >= 1:
