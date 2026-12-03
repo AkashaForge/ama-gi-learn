@@ -6,6 +6,9 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: write
+
 jobs:
   windows:
     name: Windows EXE (Nuitka)
@@ -33,13 +36,11 @@ jobs:
             --show-progress `
             --assume-yes-for-downloads `
             --windows-console-mode=disable `
-            --follow-import-to=database,checker,formulas `
             --include-package=kivy `
             --include-package-data=kivy `
             --include-package=kivy_deps `
             --include-package-data=kivy_deps `
-            --include-package=sympy `
-            --include-package=mpmath `
+            --nofollow-import-to=sympy.testing,sympy.benchmarks,sympy.physics,sympy.stats,sympy.geometry,sympy.crypto,sympy.liealgebras,sympy.categories `
             --output-dir=build `
             --output-filename=TRIG.exe `
             app.py
@@ -53,6 +54,12 @@ jobs:
         with:
           name: TRIG-Windows-Nuitka
           path: build/TRIG-Windows.zip
+
+      - name: Attach Windows build to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/TRIG-Windows.zip
 
   android:
     name: Android APK (Buildozer)
@@ -73,13 +80,13 @@ jobs:
             pkg-config zlib1g-dev libncurses-dev libtinfo6 \
             cmake libffi-dev libssl-dev ccache lld patch
           pip install --upgrade pip
-          pip install buildozer cython==0.29.36 virtualenv
+          pip install git+https://github.com cython==0.29.36 virtualenv
 
       - name: Cache Buildozer directory
         uses: actions/cache@v4
         with:
           path: .buildozer
-          key: ubuntu24-buildozer-ndk25b-v2-${{ hashFiles('.github/workflows/*') }}
+          key: ubuntu24-buildozer-api36-ndk25b-${{ hashFiles('.github/workflows/*') }}
 
       - name: Prepare main.py and buildozer.spec
         run: |
@@ -97,7 +104,7 @@ jobs:
           orientation = portrait
           fullscreen = 0
           android.permissions =
-          android.api = 33
+          android.api = 36
           android.minapi = 21
           android.ndk = 25b
           android.accept_sdk_license = True
@@ -121,3 +128,9 @@ jobs:
         with:
           name: TRIG-Android-APK
           path: bin/*.apk
+
+      - name: Attach APK to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: bin/*.apk
