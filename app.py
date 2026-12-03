@@ -19,6 +19,8 @@ from database import FormulaDatabase
 from checker import FormulaChecker
 
 
+FONT_MAIN = "DejaVuSans"
+
 PAPER = (246 / 255, 245 / 255, 241 / 255, 1)
 INK = (20 / 255, 22 / 255, 21 / 255, 1)
 GREEN = (0 / 255, 138 / 255, 62 / 255, 1)
@@ -49,6 +51,7 @@ class FlatButton(Button):
         self.border = (0, 0, 0, 0)
         self.background_color = bg
         self.color = fg
+        self.font_name = FONT_MAIN
         self.font_size = sp(font_size)
         self.bold = False
         self.size_hint_y = None
@@ -106,9 +109,11 @@ class TrigSwissApp(App):
         self.queue = []
         self.queue_index = 0
 
-        Window.bind(on_keyboard=self._on_keyboard)
+        Window.bind(
+            on_keyboard=self._on_keyboard,
+            on_request_close=self._on_request_close
+        )
 
-        # Safe top padding avoids status bar / camera cutout overlap on Android.
         self.root_box = BoxLayout(
             orientation="vertical",
             padding=[dp(16), dp(30), dp(16), dp(16)],
@@ -122,7 +127,6 @@ class TrigSwissApp(App):
             scroll_type=["bars", "content"]
         )
 
-        # AnchorLayout keeps content vertically balanced when shorter than viewport.
         self.scroll_anchor = AnchorLayout(
             anchor_x="center",
             anchor_y="center",
@@ -157,26 +161,30 @@ class TrigSwissApp(App):
         self.body.height = content_h
         self.scroll_anchor.height = max(viewport_h, content_h)
 
-    def _on_keyboard(self, _window, key, *_args):
-        # Handle Android hardware/gesture Back button (key == 27 / Escape).
-        if key == 27:
-            if self.screen_state == "formula":
-                if self.random_mode:
-                    self.show_home()
-                else:
-                    self.show_catalog(self.current_section)
-                return True
-            if self.screen_state == "catalog":
+    def _go_back(self):
+        if self.screen_state == "formula":
+            if self.random_mode:
                 self.show_home()
-                return True
-            if self.screen_state == "finished":
-                self.show_home()
-                return True
+            else:
+                self.show_catalog(self.current_section)
+            return True
+        if self.screen_state in ("catalog", "finished"):
+            self.show_home()
+            return True
         return False
+
+    def _on_keyboard(self, _window, key, *_args):
+        if key in (27, 1073742094):
+            return self._go_back()
+        return False
+
+    def _on_request_close(self, *_args):
+        return self._go_back()
     def label(self, text, size=14, color=INK, bold=False, height=None,
               halign="left", **kwargs):
         widget = Label(
             text=text,
+            font_name=FONT_MAIN,
             font_size=sp(size),
             color=color,
             bold=bold,
@@ -231,10 +239,10 @@ class TrigSwissApp(App):
         self.set_footer([])
         self.reset_body()
         self.body.add_widget(self.label("TRIGONOMETRY", 11, GREEN, True, 24))
-        self.body.add_widget(self.label("Запомни формулу.", 27, INK, True, 50))
+        self.body.add_widget(self.label("Запомни формулу.", 26, INK, True, 50))
         self.body.add_widget(self.label(
             "Выбери тему или начни случайную тренировку.",
-            14, MUTED, False, 42
+            13, MUTED, False, 42
         ))
 
         actions = BoxLayout(
@@ -339,6 +347,7 @@ class TrigSwissApp(App):
             hint_text="Нажимай кнопки ниже" if is_scientific else "Введите формулу здесь",
             multiline=False,
             readonly=is_scientific,
+            font_name=FONT_MAIN,
             font_size=sp(20),
             foreground_color=INK,
             hint_text_color=MUTED,
