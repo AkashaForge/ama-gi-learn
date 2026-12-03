@@ -244,7 +244,10 @@ class IconPill(TapButton):
         if self.text.strip():
             self.icon.center = (self.x + dp(18), self.center_y)
         else:
-   class GroupedSection(BoxLayout):
+            self.icon.center = self.center
+
+
+class GroupedSection(BoxLayout):
     """iOS-style grouped container with flat rows and inset hairline dividers."""
 
     def __init__(self, theme, radius=14, **kwargs):
@@ -324,4 +327,3 @@ class ThinProgress(Widget):
         self._track.size = self.size
         self._fill.pos = self.pos
         self._fill.size = (self.width * self.ratio, self.height)
-         self.icon.center = self.center
