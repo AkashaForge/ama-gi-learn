@@ -2,14 +2,15 @@ import json
 import random
 import time
 
+from kivy.animation import Animation
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.window import Window
-from kivy.graphics import Color, Line
+from kivy.graphics import Color, Line, RoundedRectangle
 from kivy.metrics import dp, sp
 from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.button import Button
+from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
@@ -17,90 +18,21 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 from kivy.utils import platform
 
-from database import FormulaDatabase
 from checker import FormulaChecker
+from database import FormulaDatabase
+from ui_glass import (
+    ACHIEVEMENTS, FONT_MAIN, THEMES,
+    AmbientBackdrop, LiquidButton, LiquidCard, pretty_math
+)
 
 
-FONT_MAIN = "DejaVuSans"
-
-PAPER = (246 / 255, 245 / 255, 241 / 255, 1)
-INK = (20 / 255, 22 / 255, 21 / 255, 1)
-GREEN = (0 / 255, 138 / 255, 62 / 255, 1)
-MUTED = (95 / 255, 98 / 255, 94 / 255, 1)
-LINE = (192 / 255, 191 / 255, 183 / 255, 1)
-KEY_BG = (236 / 255, 235 / 255, 229 / 255, 1)
-ERROR = (0.66, 0.18, 0.14, 1)
-
-Window.clearcolor = PAPER
-Window.softinput_mode = "below_target"
-
-
-class FlatButton(Button):
-    """High-contrast square button without 9-patch artifacts and with crisp dp borders."""
-
-    def __init__(
-        self,
-        bg=PAPER,
-        fg=INK,
-        line_color=LINE,
-        font_size=14,
-        button_height=48,
-        **kwargs
-    ):
-        super().__init__(**kwargs)
-        self.background_normal = ""
-        self.background_down = ""
-        self.border = (0, 0, 0, 0)
-        self.background_color = bg
-        self.color = fg
-        self.font_name = FONT_MAIN
-        self.font_size = sp(font_size)
-        self.bold = False
-        self.size_hint_y = None
-        self.height = dp(button_height)
-        self.halign = "center"
-        self.valign = "middle"
-        self.padding = (dp(8), dp(6))
-        self.text_size = (max(dp(1), self.width - dp(16)), max(dp(1), self.height - dp(8)))
-        self.bind(size=self._fit_text)
-
-        if line_color is not None:
-            with self.canvas.after:
-                Color(*line_color)
-                self._border = Line(
-                    rectangle=(self.x, self.y, self.width, self.height),
-                    width=dp(1.15)
-                )
-            self.bind(pos=self._update_border, size=self._update_border)
-
-    def _fit_text(self, *_):
-        self.text_size = (
-            max(dp(1), self.width - dp(16)),
-            max(dp(1), self.height - dp(8))
-        )
-
-    def _update_border(self, *_):
-        if hasattr(self, "_border"):
-            self._border.rectangle = (self.x, self.y, self.width, self.height)
-
-
-class Rule(Widget):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        self.size_hint_y = None
-        self.height = dp(1)
-        with self.canvas:
-            Color(*LINE)
-            self._line = Line(points=[self.x, self.y, self.x + self.width, self.y], width=dp(1.1))
-        self.bind(pos=self._draw, size=self._draw)
-
-    def _draw(self, *_):
-        self._line.points = [self.x, self.y, self.x + self.width, self.y]
-class TrigSwissApp(App):
+class TrigGlassApp(App):
     title = "TRIG."
 
     def build(self):
+        self.theme_name = "dark"
         self.db = FormulaDatabase()
+        self._init_meta_tables()
         self.checker = FormulaChecker()
         self.formulas = self.db.all()
         self.current = None
@@ -110,36 +42,30 @@ class TrigSwissApp(App):
         self.input_mode = "scientific"
         self.queue = []
         self.queue_index = 0
+        self.round_clean = 0
+        self.round_start = 0.0
+        self.used_hint = False
         self._last_back_time = 0.0
 
-        Window.bind(
-            on_keyboard=self._on_keyboard,
-            on_request_close=self._on_request_close
-        )
+        Window.clearcolor = self.T["bg"]
+        Window.softinput_mode = "below_target"
+        Window.bind(on_keyboard=self._on_keyboard, on_request_close=self._on_request_close)
+
+        self.stage = FloatLayout()
+        self.backdrop = AmbientBackdrop(self.T)
+        self.stage.add_widget(self.backdrop)
 
         self.root_box = BoxLayout(
             orientation="vertical",
-            padding=[dp(16), dp(30), dp(16), dp(16)],
+            padding=[dp(16), dp(26), dp(16), dp(14)],
             spacing=dp(10)
         )
-        self.root_box.add_widget(self.header())
+        self.header_box = BoxLayout(size_hint_y=None, height=dp(48))
+        self.root_box.add_widget(self.header_box)
 
-        self.body_scroll = ScrollView(
-            do_scroll_x=False,
-            bar_width=dp(4),
-            scroll_type=["bars", "content"]
-        )
-
-        self.scroll_anchor = AnchorLayout(
-            anchor_x="center",
-            anchor_y="center",
-            size_hint_y=None
-        )
-        self.body = BoxLayout(
-            orientation="vertical",
-            spacing=dp(10),
-            size_hint_y=None
-        )
+        self.body_scroll = ScrollView(do_scroll_x=False, bar_width=dp(3), scroll_type=["bars", "content"])
+        self.scroll_anchor = AnchorLayout(anchor_x="center", anchor_y="center", size_hint_y=None)
+        self.body = BoxLayout(orientation="vertical", spacing=dp(10), size_hint_y=None)
         self.body.bind(minimum_height=self._sync_scroll_height)
         self.body_scroll.bind(height=self._sync_scroll_height)
 
@@ -147,30 +73,117 @@ class TrigSwissApp(App):
         self.body_scroll.add_widget(self.scroll_anchor)
         self.root_box.add_widget(self.body_scroll)
 
-        self.footer = BoxLayout(
-            orientation="horizontal",
-            size_hint_y=None,
-            height=dp(0),
-            spacing=dp(8)
-        )
+        self.footer = BoxLayout(orientation="horizontal", size_hint_y=None, height=dp(0), spacing=dp(8))
         self.root_box.add_widget(self.footer)
+        self.stage.add_widget(self.root_box)
+
+        self.toast_box = AnchorLayout(anchor_x="center", anchor_y="top", padding=[dp(16), dp(22), dp(16), 0])
+        self.stage.add_widget(self.toast_box)
 
         self._register_android_back_callback()
+        self.rebuild_header()
         self.show_home()
-        return self.root_box
+        return self.stage
+    @property
+    def T(self):
+        return THEMES[self.theme_name]
+
+    def _init_meta_tables(self):
+        self.db.conn.execute("""
+            CREATE TABLE IF NOT EXISTS achievements (
+                code TEXT PRIMARY KEY,
+                unlocked_at INTEGER NOT NULL
+            )
+        """)
+        self.db.conn.execute("""
+            CREATE TABLE IF NOT EXISTS stats (
+                key TEXT PRIMARY KEY,
+                val INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        self.db.conn.commit()
+
+    def _get_stat(self, key):
+        row = self.db.conn.execute("SELECT val FROM stats WHERE key=?", (key,)).fetchone()
+        return row["val"] if row else 0
+
+    def _set_stat(self, key, val):
+        self.db.conn.execute(
+            "INSERT INTO stats(key, val) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET val=excluded.val",
+            (key, int(val))
+        )
+        self.db.conn.commit()
+
+    def _unlocked_set(self):
+        rows = self.db.conn.execute("SELECT code FROM achievements").fetchall()
+        return {r["code"] for r in rows}
+
+    def _unlock(self, code):
+        if code in self._unlocked_set():
+            return
+        self.db.conn.execute("INSERT INTO achievements(code, unlocked_at) VALUES(?, ?)", (code, int(time.time())))
+        self.db.conn.commit()
+        title = next((t for c, t, _ in ACHIEVEMENTS if c == code), code)
+        self._show_toast(f"НАГРАДА ОТКРЫТА  ·  {title}")
+
+    def _show_toast(self, text):
+        self.toast_box.clear_widgets()
+        pill = LiquidCard(self.T, radius=20, size_hint=(None, None), height=dp(40), width=min(Window.width - dp(32), dp(340)), padding=[dp(14), 0])
+        pill.add_widget(self.label(text, 12, self.T["ink"], True, 40, halign="center"))
+        pill.opacity = 0.0
+        self.toast_box.add_widget(pill)
+        anim = Animation(opacity=1.0, duration=0.2) + Animation(opacity=1.0, duration=2.2) + Animation(opacity=0.0, duration=0.3)
+        anim.bind(on_complete=lambda *_: self.toast_box.clear_widgets())
+        anim.start(pill)
+
+    def _evaluate_achievements(self, round_done=False, elapsed=0):
+        solved_rows = self.db.conn.execute("SELECT formula_name FROM progress WHERE solved_count > 0").fetchall()
+        solved_names = {r["formula_name"] for r in solved_rows}
+        total = len(self.formulas)
+        if len(solved_names) >= 1:
+            self._unlock("first_step")
+        if total and len(solved_names) * 2 >= total:
+            self._unlock("half_way")
+        if total and len(solved_names) >= total:
+            self._unlock("master_all")
+        if self._get_stat("best_streak") >= 15:
+            self._unlock("streak_15")
+        if self._get_stat("dark_solved") >= 10:
+            self._unlock("night_owl")
+        for sec in self.db.sections():
+            sec_names = {f["name"] for f in self.db.by_section(sec)}
+            if sec_names and sec_names.issubset(solved_names):
+                self._unlock("section_pro")
+                break
+        if round_done and self.round_clean == len(self.queue) and len(self.queue) >= 10:
+            self._unlock("clean_10")
+            if elapsed <= 90:
+                self._unlock("sprinter")
+
+    def toggle_theme(self):
+        self.theme_name = "light" if self.theme_name == "dark" else "dark"
+        Window.clearcolor = self.T["bg"]
+        self.backdrop.apply_theme(self.T)
+        self.rebuild_header()
+        if self.screen_state == "home":
+            self.show_home()
+        elif self.screen_state == "catalog":
+            self.show_catalog(self.current_section)
+        elif self.screen_state == "achievements":
+            self.show_achievements()
+        elif self.screen_state == "formula" and self.current:
+            txt = self.answer.text if hasattr(self, "answer") else ""
+            self.start_formula(self.current, self.random_mode, txt, self.current_section)
+        elif self.screen_state == "finished":
+            self.show_finished()
     def _register_android_back_callback(self):
         if platform != "android":
             return
         try:
             from jnius import autoclass, PythonJavaClass, java_method
-
-            BuildVersion = autoclass("android.os.Build$VERSION")
-            if BuildVersion.SDK_INT < 33:
+            if autoclass("android.os.Build$VERSION").SDK_INT < 33:
                 return
-
-            PythonActivity = autoclass("org.kivy.android.PythonActivity")
-            activity = PythonActivity.mActivity
-            dispatcher = activity.getOnBackInvokedDispatcher()
+            dispatcher = autoclass("org.kivy.android.PythonActivity").mActivity.getOnBackInvokedDispatcher()
 
             class BackCallback(PythonJavaClass):
                 __javainterfaces__ = ["android/window/OnBackInvokedCallback"]
@@ -193,8 +206,7 @@ class TrigSwissApp(App):
         if not self._go_back():
             try:
                 from jnius import autoclass
-                PythonActivity = autoclass("org.kivy.android.PythonActivity")
-                PythonActivity.mActivity.moveTaskToBack(True)
+                autoclass("org.kivy.android.PythonActivity").mActivity.moveTaskToBack(True)
             except Exception:
                 pass
 
@@ -209,14 +221,10 @@ class TrigSwissApp(App):
         if now - self._last_back_time < 0.25:
             return True
         self._last_back_time = now
-
         if self.screen_state == "formula":
-            if self.random_mode:
-                self.show_home()
-            else:
-                self.show_catalog(self.current_section)
+            self.show_home() if self.random_mode else self.show_catalog(self.current_section)
             return True
-        if self.screen_state in ("catalog", "finished"):
+        if self.screen_state in ("catalog", "achievements", "finished"):
             self.show_home()
             return True
         return False
@@ -227,48 +235,34 @@ class TrigSwissApp(App):
         return False
 
     def _on_request_close(self, *_args):
-        if platform == "android":
-            return self._go_back()
-        return False
-    def label(self, text, size=14, color=INK, bold=False, height=None,
-              halign="left", **kwargs):
+        return self._go_back() if platform == "android" else False
+
+    def label(self, text, size=14, color=None, bold=False, height=None, halign="left", **kwargs):
         widget = Label(
-            text=text,
-            font_name=FONT_MAIN,
-            font_size=sp(size),
-            color=color,
-            bold=bold,
-            halign=halign,
-            valign="middle",
-            size_hint_y=None,
-            height=dp(height if height is not None else size * 1.8),
-            **kwargs
+            text=text, font_name=FONT_MAIN, font_size=sp(size),
+            color=color if color is not None else self.T["ink"], bold=bold,
+            halign=halign, valign="middle", size_hint_y=None,
+            height=dp(height if height is not None else size * 1.8), **kwargs
         )
-        widget.bind(size=lambda inst, val: setattr(
-            inst, "text_size", (max(dp(1), val[0]), None)
-        ))
+        widget.bind(size=lambda inst, val: setattr(inst, "text_size", (max(dp(1), val[0]), None)))
         return widget
 
-    def header(self):
-        top = BoxLayout(
-            orientation="vertical",
-            size_hint_y=None,
-            height=dp(64),
-            spacing=dp(6)
-        )
-        row = BoxLayout(
-            orientation="horizontal",
-            size_hint_y=None,
-            height=dp(46),
-            spacing=dp(8)
-        )
-        row.add_widget(self.label("TRIG.", 28, INK, True, 44))
+    def rebuild_header(self):
+        self.header_box.clear_widgets()
+        row = BoxLayout(orientation="horizontal", spacing=dp(8))
+        row.add_widget(self.label("TRIG.", 24, self.T["ink"], True, 42))
         row.add_widget(Widget())
-        row.add_widget(self.label("ТРЕНАЖЁР ФОРМУЛ", 10, MUTED, False, 42, halign="right"))
-        top.add_widget(row)
-        top.add_widget(Rule())
-        return top
-
+        streak = self._get_stat("streak")
+        row.add_widget(LiquidButton(
+            self.T, text=f"СЕРИЯ {streak}", font_size=11, button_height=36, radius=18,
+            size_hint_x=None, width=dp(88), on_release=lambda *_: self.show_achievements()
+        ))
+        mode_lbl = "СВЕТ" if self.theme_name == "dark" else "ТЬМА"
+        row.add_widget(LiquidButton(
+            self.T, text=mode_lbl, font_size=11, button_height=36, radius=18,
+            size_hint_x=None, width=dp(68), on_release=lambda *_: self.toggle_theme()
+        ))
+        self.header_box.add_widget(row)
     def reset_body(self):
         self.body.clear_widgets()
         self.body_scroll.scroll_y = 1.0
@@ -276,11 +270,12 @@ class TrigSwissApp(App):
     def set_footer(self, widgets, height=56):
         self.footer.clear_widgets()
         self.footer.height = dp(height if widgets else 0)
-        for widget in widgets:
-            self.footer.add_widget(widget)
+        for w in widgets:
+            self.footer.add_widget(w)
 
-    def add_spacer(self, height=8):
-        self.body.add_widget(Widget(size_hint_y=None, height=dp(height)))
+    def _solved_map(self):
+        rows = self.db.conn.execute("SELECT formula_name, solved_count FROM progress").fetchall()
+        return {r["formula_name"]: r["solved_count"] for r in rows}
 
     def show_home(self):
         self.screen_state = "home"
@@ -288,91 +283,75 @@ class TrigSwissApp(App):
         self.current_section = None
         self.set_footer([])
         self.reset_body()
-        self.body.add_widget(self.label("TRIGONOMETRY", 11, GREEN, True, 24))
-        self.body.add_widget(self.label("Запомни формулу.", 26, INK, True, 50))
-        self.body.add_widget(self.label(
-            "Выбери тему или начни случайную тренировку.",
-            13, MUTED, False, 42
-        ))
+        self.rebuild_header()
 
-        actions = BoxLayout(
-            size_hint_y=None,
-            height=dp(52),
-            spacing=dp(8)
-        )
-        actions.add_widget(FlatButton(
-            text="СЛУЧАЙНЫЕ 10",
-            bg=GREEN,
-            fg=PAPER,
-            line_color=GREEN,
-            font_size=13,
-            button_height=50,
-            on_release=lambda *_: self.start_random()
-        ))
-        actions.add_widget(FlatButton(
-            text="ВСЕ ФОРМУЛЫ",
-            bg=PAPER,
-            fg=INK,
-            line_color=LINE,
-            font_size=13,
-            button_height=50,
-            on_release=lambda *_: self.show_catalog()
-        ))
+        solved = self._solved_map()
+        mastered = sum(1 for f in self.formulas if solved.get(f["name"], 0) > 0)
+        unlocked = len(self._unlocked_set())
+
+        hero = LiquidCard(self.T, orientation="vertical", padding=dp(16), spacing=dp(4), size_hint_y=None, height=dp(106))
+        hero.add_widget(self.label("ОСВОЕНО ФОРМУЛ", 10, self.T["muted"], True, 18))
+        hero.add_widget(self.label(f"{mastered} / {len(self.formulas)}", 28, self.T["ink"], True, 38))
+        hero.add_widget(self.label(f"Достижений открыто: {unlocked} из {len(ACHIEVEMENTS)}", 12, self.T["muted"], False, 22))
+        self.body.add_widget(hero)
+
+        actions = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(8))
+        actions.add_widget(LiquidButton(self.T, text="СЛУЧАЙНЫЕ 10", primary=True, font_size=13, button_height=50, radius=18, on_release=lambda *_: self.start_random()))
+        actions.add_widget(LiquidButton(self.T, text="ВСЕ ФОРМУЛЫ", font_size=13, button_height=50, radius=18, on_release=lambda *_: self.show_catalog()))
         self.body.add_widget(actions)
-        self.add_spacer(8)
-        self.body.add_widget(self.label("РАЗДЕЛЫ", 11, MUTED, True, 24))
 
-        for section in self.db.sections():
-            count = len(self.db.by_section(section))
-            button = FlatButton(
-                text=f"{section.upper()}   /   {count:02d}",
-                bg=PAPER,
-                fg=INK,
-                line_color=LINE,
-                font_size=13,
-                button_height=52,
-                halign="left",
-                on_release=lambda _, s=section: self.show_catalog(s)
-            )
-            self.body.add_widget(button)
+        self.body.add_widget(LiquidButton(
+            self.T, text=f"ДОСТИЖЕНИЯ   ·   {unlocked} / {len(ACHIEVEMENTS)}", font_size=12, button_height=46, radius=16,
+            on_release=lambda *_: self.show_achievements()
+        ))
+
+        self.body.add_widget(self.label("РАЗДЕЛЫ", 11, self.T["muted"], True, 24))
+        for sec in self.db.sections():
+            items = self.db.by_section(sec)
+            done = sum(1 for f in items if solved.get(f["name"], 0) > 0)
+            self.body.add_widget(LiquidButton(
+                self.T, text=f"{sec}   ·   {done}/{len(items)}", font_size=13, button_height=50, radius=16,
+                on_release=lambda _, s=sec: self.show_catalog(s)
+            ))
+
+    def show_achievements(self):
+        self.screen_state = "achievements"
+        self.set_footer([])
+        self.reset_body()
+        unlocked = self._unlocked_set()
+        self.body.add_widget(self.label(f"Достижения ({len(unlocked)}/{len(ACHIEVEMENTS)})", 24, self.T["ink"], True, 40))
+        self.body.add_widget(LiquidButton(self.T, text="←  НА ГЛАВНУЮ", font_size=12, button_height=44, radius=16, on_release=lambda *_: self.show_home()))
+        for code, title, desc in ACHIEVEMENTS:
+            is_open = code in unlocked
+            card = LiquidCard(self.T, orientation="vertical", padding=dp(14), spacing=dp(2), size_hint_y=None, height=dp(68))
+            card.opacity = 1.0 if is_open else 0.45
+            mark = "●  " if is_open else "○  "
+            card.add_widget(self.label(f"{mark}{title}", 14, self.T["ink"], True, 24))
+            card.add_widget(self.label(desc, 12, self.T["muted"], False, 20))
+            self.body.add_widget(card)
+
     def show_catalog(self, section=None):
         self.screen_state = "catalog"
         self.current = None
         self.current_section = section
         self.set_footer([])
         self.reset_body()
-        self.body.add_widget(self.label("КАТАЛОГ", 11, GREEN, True, 24))
-        self.body.add_widget(self.label(section or "Все формулы", 25, INK, True, 48))
-        self.body.add_widget(FlatButton(
-            text="←  НА ГЛАВНУЮ",
-            bg=KEY_BG,
-            fg=INK,
-            line_color=LINE,
-            font_size=13,
-            button_height=46,
-            halign="left",
-            on_release=lambda *_: self.show_home()
-        ))
-        items = self.db.by_section(section) if section else self.formulas
-        for item in items:
-            self.body.add_widget(FlatButton(
-                text=item["name"],
-                bg=PAPER,
-                fg=INK,
-                line_color=LINE,
-                font_size=14,
-                button_height=52,
-                halign="left",
-                on_release=lambda _, f=item: self.start_formula(
-                    f, random_mode=False, section_back=section
-                )
+        solved = self._solved_map()
+        self.body.add_widget(self.label(section or "Все формулы", 24, self.T["ink"], True, 40))
+        self.body.add_widget(LiquidButton(self.T, text="←  НА ГЛАВНУЮ", font_size=12, button_height=44, radius=16, on_release=lambda *_: self.show_home()))
+        for item in (self.db.by_section(section) if section else self.formulas):
+            mark = "✓  " if solved.get(item["name"], 0) > 0 else ""
+            self.body.add_widget(LiquidButton(
+                self.T, text=f"{mark}{item['name']}", font_size=14, button_height=50, radius=16,
+                on_release=lambda _, f=item: self.start_formula(f, random_mode=False, section_back=section)
             ))
-
     def start_random(self):
         pool = self.formulas[:]
         random.shuffle(pool)
         self.queue = pool[:10]
         self.queue_index = 0
+        self.round_clean = 0
+        self.round_start = time.monotonic()
         self.start_formula(self.queue[0], random_mode=True, section_back=None)
 
     def start_formula(self, formula, random_mode=False, answer_text="", section_back=None):
@@ -380,280 +359,153 @@ class TrigSwissApp(App):
         self.current = formula
         self.current_section = section_back if section_back is not None else formula["section"]
         self.random_mode = random_mode
+        self.used_hint = False
         self.reset_body()
 
-        progress_text = (
-            f"СЛУЧАЙНАЯ ТРЕНИРОВКА  ·  {self.queue_index + 1} / {len(self.queue)}"
-            if random_mode else "ВОСПРОИЗВЕДЕНИЕ ФОРМУЛЫ"
-        )
-        self.body.add_widget(self.label(progress_text, 11, GREEN, True, 24))
-        self.body.add_widget(self.label(formula["section"].upper(), 11, MUTED, False, 22))
-        self.body.add_widget(self.label(formula["name"], 24, INK, True, 52))
+        card = LiquidCard(self.T, orientation="vertical", padding=dp(14), spacing=dp(4), size_hint_y=None, height=dp(102))
+        tag = f"СЕТ 10  ·  {self.queue_index + 1} / {len(self.queue)}" if random_mode else formula["section"].upper()
+        card.add_widget(self.label(tag, 10, self.T["muted"], True, 18))
+        card.add_widget(self.label(formula["name"], 20, self.T["ink"], True, 32))
+        card.add_widget(self.label(f"{pretty_math(formula['canonical'])}  =  ?", 15, self.T["muted"], False, 24))
+        self.body.add_widget(card)
 
-        self.body.add_widget(self.label("ТВОЙ ОТВЕТ", 11, MUTED, True, 22))
-        is_scientific = self.input_mode == "scientific"
+        is_sci = self.input_mode == "scientific"
         self.answer = TextInput(
-            text=answer_text,
-            hint_text="Нажимай кнопки ниже" if is_scientific else "Введите формулу здесь",
-            multiline=False,
-            readonly=is_scientific,
-            font_name=FONT_MAIN,
-            font_size=sp(20),
-            foreground_color=INK,
-            hint_text_color=MUTED,
-            cursor_color=GREEN,
-            selection_color=(0, 0.45, 0.2, 0.25),
-            background_normal="",
-            background_active="",
-            background_color=(1, 1, 1, 1),
-            padding=[dp(12), dp(14)],
-            size_hint_y=None,
-            height=dp(58),
-            write_tab=False
+            text=answer_text, hint_text="Нажимай кнопки ниже" if is_sci else "Печатай с клавиатуры",
+            multiline=False, readonly=is_sci, font_name=FONT_MAIN, font_size=sp(19),
+            foreground_color=self.T["ink"], hint_text_color=self.T["muted"], cursor_color=self.T["ink"],
+            selection_color=(0.5, 0.5, 0.5, 0.25), background_normal="", background_active="",
+            background_color=self.T["input_bg"], padding=[dp(14), dp(14)], size_hint_y=None, height=dp(54), write_tab=False
         )
         with self.answer.canvas.after:
-            Color(*LINE)
-            self._input_border = Line(
-                rectangle=(self.answer.x, self.answer.y, self.answer.width, self.answer.height),
-                width=dp(1.2)
-            )
+            self._bd_c = Color(*self.T["rim_outer"])
+            self._bd_l = Line(width=dp(1.3))
         self.answer.bind(
-            pos=lambda inst, _: setattr(self._input_border, "rectangle", (inst.x, inst.y, inst.width, inst.height)),
-            size=lambda inst, _: setattr(self._input_border, "rectangle", (inst.x, inst.y, inst.width, inst.height)),
+            pos=lambda i, _: setattr(self._bd_l, "rounded_rectangle", (i.x, i.y, i.width, i.height, dp(16))),
+            size=lambda i, _: setattr(self._bd_l, "rounded_rectangle", (i.x, i.y, i.width, i.height, dp(16)))
         )
         self.body.add_widget(self.answer)
 
-        self.feedback = self.label("", 13, GREEN, False, 34)
+        self.feedback = self.label("", 13, self.T["ink"], False, 26)
         self.body.add_widget(self.feedback)
-        mode_row = BoxLayout(
-            orientation="horizontal",
-            size_hint_y=None,
-            height=dp(46),
-            spacing=dp(8)
-        )
-        scientific_bg = GREEN if is_scientific else KEY_BG
-        scientific_fg = PAPER if is_scientific else INK
-        scientific_line = GREEN if is_scientific else LINE
-        physical_bg = GREEN if not is_scientific else KEY_BG
-        physical_fg = PAPER if not is_scientific else INK
-        physical_line = GREEN if not is_scientific else LINE
 
-        mode_row.add_widget(FlatButton(
-            text="НАУЧНАЯ",
-            bg=scientific_bg,
-            fg=scientific_fg,
-            line_color=scientific_line,
-            font_size=12,
-            button_height=46,
-            on_release=lambda *_: self.set_input_mode("scientific")
-        ))
-        mode_row.add_widget(FlatButton(
-            text="СИСТЕМНАЯ",
-            bg=physical_bg,
-            fg=physical_fg,
-            line_color=physical_line,
-            font_size=12,
-            button_height=46,
-            on_release=lambda *_: self.set_input_mode("physical")
-        ))
+        mode_row = BoxLayout(orientation="horizontal", size_hint_y=None, height=dp(44), spacing=dp(8))
+        mode_row.add_widget(LiquidButton(self.T, text="НАУЧНАЯ", primary=is_sci, font_size=11, button_height=42, radius=14, on_release=lambda *_: self.set_input_mode("scientific")))
+        mode_row.add_widget(LiquidButton(self.T, text="СИСТЕМНАЯ", primary=not is_sci, font_size=11, button_height=42, radius=14, on_release=lambda *_: self.set_input_mode("physical")))
         self.body.add_widget(mode_row)
 
-        if is_scientific:
-            self.add_keyboard()
+        if is_sci:
+            self._add_keyboard()
         else:
-            self.body.add_widget(self.label(
-                "Печатай выражение напрямую с клавиатуры устройства.",
-                12, MUTED, False, 36
-            ))
             Clock.schedule_once(lambda _dt: self._focus_answer(), 0.15)
 
-        back_text = "←  НА ГЛАВНУЮ" if random_mode else "←  К СПИСКУ ФОРМУЛ"
-        back_action = (
-            (lambda *_: self.show_home())
-            if random_mode
-            else (lambda *_: self.show_catalog(self.current_section))
-        )
-        self.body.add_widget(FlatButton(
-            text=back_text,
-            bg=KEY_BG,
-            fg=INK,
-            line_color=LINE,
-            font_size=13,
-            button_height=46,
-            halign="left",
-            on_release=back_action
-        ))
+        back_txt = "←  НА ГЛАВНУЮ" if random_mode else "←  К СПИСКУ"
+        back_fn = (lambda *_: self.show_home()) if random_mode else (lambda *_: self.show_catalog(self.current_section))
+        self.body.add_widget(LiquidButton(self.T, text=back_txt, font_size=12, button_height=44, radius=14, on_release=back_fn))
 
-        self._set_default_formula_footer()
-
-    def _set_default_formula_footer(self):
         self.set_footer([
-            FlatButton(
-                text="ПРОВЕРИТЬ",
-                bg=GREEN,
-                fg=PAPER,
-                line_color=GREEN,
-                font_size=13,
-                button_height=52,
-                size_hint_x=0.44,
-                on_release=lambda *_: self.check_answer()
-            ),
-            FlatButton(
-                text="ОТВЕТ",
-                bg=KEY_BG,
-                fg=INK,
-                line_color=LINE,
-                font_size=13,
-                button_height=52,
-                size_hint_x=0.28,
-                on_release=lambda *_: self.reveal_answer()
-            ),
-            FlatButton(
-                text="СБРОС",
-                bg=PAPER,
-                fg=INK,
-                line_color=LINE,
-                font_size=13,
-                button_height=52,
-                size_hint_x=0.28,
-                on_release=lambda *_: self.clear_answer()
-            ),
-        ], height=56)
+            LiquidButton(self.T, text="ПРОВЕРИТЬ", primary=True, font_size=13, button_height=50, size_hint_x=0.46, radius=18, on_release=lambda *_: self.check_answer()),
+            LiquidButton(self.T, text="ОТВЕТ", font_size=12, button_height=50, size_hint_x=0.27, radius=18, on_release=lambda *_: self.reveal_answer()),
+            LiquidButton(self.T, text="СБРОС", font_size=12, button_height=50, size_hint_x=0.27, radius=18, on_release=lambda *_: self.clear_answer()),
+        ], height=54)
 
     def _focus_answer(self):
-        if self.current is not None and hasattr(self, "answer") and self.input_mode == "physical":
+        if self.current and hasattr(self, "answer") and self.input_mode == "physical":
             self.answer.focus = True
 
     def set_input_mode(self, mode):
-        if mode == self.input_mode or self.current is None:
-            return
-        current_text = self.answer.text
-        self.input_mode = mode
-        self.start_formula(
-            self.current,
-            random_mode=self.random_mode,
-            answer_text=current_text,
-            section_back=self.current_section
-        )
+        if mode != self.input_mode and self.current is not None:
+            txt = self.answer.text
+            self.input_mode = mode
+            self.start_formula(self.current, self.random_mode, txt, self.current_section)
 
-    def add_keyboard(self):
+    def _add_keyboard(self):
         keys = [
-            ["7", "8", "9", "DEL"],
-            ["4", "5", "6", "("],
-            ["1", "2", "3", ")"],
-            ["0", ".", "+", "−"],
-            ["×", "÷", "^", "π"],
-            ["sin(", "cos(", "tan(", "cot("],
-            ["sqrt(", "asin(", "acos(", "atan("],
-            ["a", "b", "x", "1/"],
+            ["7", "8", "9", "DEL"], ["4", "5", "6", "("], ["1", "2", "3", ")"], ["0", ".", "+", "−"],
+            ["×", "÷", "^", "π"], ["sin(", "cos(", "tan(", "cot("], ["sqrt(", "asin(", "acos(", "atan("], ["a", "b", "x", "1/"],
         ]
-        grid = GridLayout(
-            cols=4,
-            spacing=dp(6),
-            size_hint_y=None,
-            row_default_height=dp(46),
-            row_force_default=True
-        )
+        grid = GridLayout(cols=4, spacing=dp(6), size_hint_y=None, row_default_height=dp(44), row_force_default=True)
         grid.bind(minimum_height=grid.setter("height"))
         for row in keys:
-            for key in row:
-                shown = "СТЕРЕТЬ" if key == "DEL" else key
-                grid.add_widget(FlatButton(
-                    text=shown,
-                    bg=KEY_BG,
-                    fg=INK,
-                    line_color=LINE,
-                    font_size=11 if len(shown) > 4 else 15,
-                    button_height=46,
-                    on_release=lambda _, k=key: self.insert_key(k)
-                ))
+            for k in row:
+                shown = "СТЕРЕТЬ" if k == "DEL" else k
+                grid.add_widget(LiquidButton(self.T, text=shown, font_size=11 if len(shown) > 4 else 15, button_height=44, radius=12, on_release=lambda _, key=k: self._insert_key(key)))
         self.body.add_widget(grid)
 
-    def insert_key(self, key):
+    def _insert_key(self, key):
+        self._bd_c.rgba = self.T["rim_outer"]
         if key == "DEL":
-            if self.answer.text:
-                self.answer.text = self.answer.text[:-1]
-            if self.input_mode == "physical":
-                self.answer.focus = True
-            return
-        mapping = {
-            "−": "-",
-            "×": "*",
-            "÷": "/",
-            "π": "pi",
-            "sqrt(": "sqrt(",
-        }
-        inserted = mapping.get(key, key)
+            self.answer.text = self.answer.text[:-1]
+            return self._focus_answer()
+        val = {"−": "-", "×": "*", "÷": "/", "π": "pi"}.get(key, key)
         if self.input_mode == "scientific":
-            self.answer.text += inserted
+            self.answer.text += val
         else:
-            self.answer.insert_text(inserted)
-            self.answer.focus = True
+            self.answer.insert_text(val)
+            self._focus_answer()
 
     def reveal_answer(self):
         if not self.current:
             return
-        try:
-            alts = json.loads(self.current.get("alternatives") or "[]")
-        except Exception:
-            alts = []
-        solution = alts[0] if alts else self.current["canonical"]
-        self.answer.text = solution
-        self.feedback.color = MUTED
-        self.feedback.text = "Эталонная формула подставлена в поле."
+        self.used_hint = True
+        alts = json.loads(self.current.get("alternatives") or "[]")
+        sol = alts[0] if alts else self.current["canonical"]
+        self.answer.text = sol
+        self.feedback.color = self.T["muted"]
+        self.feedback.text = f"Эталон: {pretty_math(sol)}"
 
     def clear_answer(self):
         self.answer.text = ""
         self.feedback.text = ""
-        if self.input_mode == "physical":
-            self.answer.focus = True
+        self._bd_c.rgba = self.T["rim_outer"]
+        self._focus_answer()
 
     def check_answer(self):
-        ok, message = self.checker.check(self.answer.text, self.current)
-        self.feedback.color = GREEN if ok else ERROR
-        self.feedback.text = message
-
-        if ok and self.random_mode:
-            self.set_footer([
-                FlatButton(
-                    text="СЛЕДУЮЩАЯ ФОРМУЛА  →",
-                    bg=GREEN,
-                    fg=PAPER,
-                    line_color=GREEN,
-                    font_size=14,
-                    button_height=52,
-                    on_release=lambda *_: self.next_random_formula()
-                )
-            ], height=56)
+        ok, msg = self.checker.check(self.answer.text, self.current)
+        self.feedback.color = self.T["ok"] if ok else self.T["err"]
+        self.feedback.text = msg
+        self._bd_c.rgba = self.T["ok"] if ok else self.T["err"]
+        if ok:
+            if not self.used_hint:
+                self.db.record_result(self.current["name"], True)
+                self.round_clean += 1
+                st = self._get_stat("streak") + 1
+                self._set_stat("streak", st)
+                if st > self._get_stat("best_streak"):
+                    self._set_stat("best_streak", st)
+                if self.theme_name == "dark":
+                    self._set_stat("dark_solved", self._get_stat("dark_solved") + 1)
+                self.rebuild_header()
+                self._evaluate_achievements()
+            if self.random_mode:
+                self.set_footer([LiquidButton(self.T, text="ДАЛЕЕ  →", primary=True, font_size=14, button_height=50, radius=18, on_release=lambda *_: self.next_random_formula())], height=54)
+        else:
+            self.db.record_result(self.current["name"], False)
+            self._set_stat("streak", 0)
+            self.rebuild_header()
 
     def next_random_formula(self):
         self.queue_index += 1
         if self.queue_index < len(self.queue):
-            self.start_formula(
-                self.queue[self.queue_index],
-                random_mode=True,
-                section_back=None
-            )
+            self.start_formula(self.queue[self.queue_index], random_mode=True)
         else:
-            self.screen_state = "finished"
-            self.reset_body()
-            self.body.add_widget(self.label("ТРЕНИРОВКА ЗАВЕРШЕНА", 12, GREEN, True, 28))
-            self.body.add_widget(self.label("Все 10 формул пройдены.", 25, INK, True, 52))
-            self.set_footer([
-                FlatButton(
-                    text="НА ГЛАВНУЮ",
-                    bg=GREEN,
-                    fg=PAPER,
-                    line_color=GREEN,
-                    font_size=14,
-                    button_height=52,
-                    on_release=lambda *_: self.show_home()
-                )
-            ], height=56)
+            self.show_finished()
+
+    def show_finished(self):
+        self.screen_state = "finished"
+        self.reset_body()
+        elapsed = int(time.monotonic() - self.round_start)
+        self._evaluate_achievements(round_done=True, elapsed=elapsed)
+        card = LiquidCard(self.T, orientation="vertical", padding=dp(18), spacing=dp(6), size_hint_y=None, height=dp(136))
+        card.add_widget(self.label("СЕТ ЗАВЕРШЁН", 11, self.T["muted"], True, 20))
+        card.add_widget(self.label(f"{self.round_clean} / {len(self.queue)} чисто", 26, self.T["ink"], True, 38))
+        card.add_widget(self.label(f"Время: {elapsed // 60} мин {elapsed % 60} сек", 13, self.T["muted"], False, 24))
+        self.body.add_widget(card)
+        self.set_footer([LiquidButton(self.T, text="НА ГЛАВНУЮ", primary=True, font_size=14, button_height=50, radius=18, on_release=lambda *_: self.show_home())], height=54)
 
     def on_stop(self):
         self.db.close()
 
 
 if __name__ == "__main__":
-    TrigSwissApp().run()
+    TrigGlassApp().run()
