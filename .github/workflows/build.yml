@@ -91,15 +91,22 @@ jobs:
       - name: Prepare main.py and buildozer.spec
         run: |
           cp app.py main.py
+          APP_VER="${GITHUB_REF_NAME#v}"
+          if [[ ! "$APP_VER" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+            APP_VER="1.0.0"
+          fi
+          export APP_VER
           python3 -c '
-          spec = """[app]
+          import os
+          ver = os.environ["APP_VER"]
+          spec = f"""[app]
           title = TRIG
           package.name = trig
           package.domain = org.akashaforge
           source.dir = .
           source.include_exts = py,png,jpg,kv,atlas
           source.exclude_dirs = tests, bin, .buildozer, .github, dist, build
-          version = 1.0.0
+          version = {ver}
           requirements = hostpython3==3.11.5,python3==3.11.5,kivy==2.3.1,sympy,mpmath,sqlite3
           orientation = portrait
           fullscreen = 0
@@ -111,7 +118,6 @@ jobs:
           android.archs = arm64-v8a
           android.allow_backup = True
           android.enable_androidx = True
-          android.manifest.application_attrs = android:enableOnBackInvokedCallback="false"
 
           [buildozer]
           log_level = 2
@@ -119,6 +125,7 @@ jobs:
           """
           open("buildozer.spec", "w").write("\n".join(line.strip() for line in spec.splitlines()))
           '
+
 
 
       - name: Build APK
