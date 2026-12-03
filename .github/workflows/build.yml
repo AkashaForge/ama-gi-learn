@@ -133,14 +133,16 @@ jobs:
           unset ANDROID_SDK_ROOT ANDROID_NDK_ROOT ANDROID_HOME
           export CFLAGS="-Wno-error=implicit-function-declaration"
           yes | buildozer android debug
+          mv bin/*.apk bin/TRIG.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: TRIG-Android-APK
-          path: bin/*.apk
+          path: bin/TRIG.apk
 
       - name: Attach APK to Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: bin/*.apk
+          files: bin/TRIG.apk
+
