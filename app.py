@@ -186,7 +186,6 @@ class TrigGlassApp(App):
             self._unlock("clean_10")
             if elapsed <= 90:
                 self._unlock("sprinter")
-
     def toggle_theme(self):
         self.theme_name = "light" if self.theme_name == "dark" else "dark"
         Window.clearcolor = self.T["bg"]
@@ -259,7 +258,8 @@ class TrigGlassApp(App):
 
     def _on_request_close(self, *_args):
         return self._go_back() if platform == "android" else False
-      def label(self, text, size=14, color=None, bold=False, height=None, halign="left", mono=False, **kwargs):
+
+    def label(self, text, size=14, color=None, bold=False, height=None, halign="left", mono=False, **kwargs):
         w = Label(
             text=text,
             font_name=FONT_MATH if mono else FONT_UI,
@@ -291,7 +291,6 @@ class TrigGlassApp(App):
         btn._bg_idle = (0, 0, 0, 0)
         btn.color = self.T["muted"]
         return btn
-
     def rebuild_header(self):
         self.header_box.clear_widgets()
         row = BoxLayout(orientation="horizontal", spacing=dp(8))
@@ -363,7 +362,7 @@ class TrigGlassApp(App):
             is_done = solved.get(item["name"], 0) > 0
             group.add_row(item["name"], detail="✓" if is_done else "", on_release=lambda _, f=item: self.start_formula(f, False, "", section))
         self.body.add_widget(group)
-       def start_random(self):
+    def start_random(self):
         pool = self.formulas[:]
         random.shuffle(pool)
         self.queue, self.queue_index, self.round_clean, self.round_start = pool[:10], 0, 0, time.monotonic()
@@ -502,4 +501,3 @@ class TrigGlassApp(App):
 
 if __name__ == "__main__":
     TrigGlassApp().run()
-     self.db.conn.commit()
