@@ -6,7 +6,7 @@ from kivy.animation import Animation
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.window import Window
-from kivy.graphics import Color, Line
+from kivy.graphics import Color, RoundedRectangle
 from kivy.metrics import dp, sp
 from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.boxlayout import BoxLayout
@@ -20,14 +20,14 @@ from kivy.utils import platform
 
 from checker import FormulaChecker
 from database import FormulaDatabase
-from ui_glass import (
-    ACHIEVEMENTS, FONT_MAIN, THEMES,
-    AmbientBackdrop, IconPillButton, LiquidButton, LiquidCard,
+from ui_native import (
+    ACHIEVEMENTS, FONT_MATH, FONT_UI, THEMES,
+    GroupedSection, IconPill, TapButton, ThinProgress,
     pretty_math, raw_math
 )
 
 
-class TrigGlassApp(App):
+class TrigNativeApp(App):
     title = "TRIG."
 
     def build(self):
@@ -53,20 +53,17 @@ class TrigGlassApp(App):
         Window.bind(on_keyboard=self._on_keyboard, on_request_close=self._on_request_close)
 
         self.stage = FloatLayout()
-        self.backdrop = AmbientBackdrop(self.T)
-        self.stage.add_widget(self.backdrop)
-
         self.root_box = BoxLayout(
             orientation="vertical",
-            padding=[dp(16), dp(26), dp(16), dp(14)],
-            spacing=dp(10)
+            padding=[dp(16), dp(24), dp(16), dp(12)],
+            spacing=dp(8)
         )
-        self.header_box = BoxLayout(size_hint_y=None, height=dp(46))
+        self.header_box = BoxLayout(size_hint_y=None, height=dp(44))
         self.root_box.add_widget(self.header_box)
 
         self.body_scroll = ScrollView(do_scroll_x=False, bar_width=dp(3), scroll_type=["bars", "content"])
-        self.scroll_anchor = AnchorLayout(anchor_x="center", anchor_y="center", size_hint_y=None)
-        self.body = BoxLayout(orientation="vertical", spacing=dp(10), size_hint_y=None)
+        self.scroll_anchor = AnchorLayout(anchor_x="center", anchor_y="top", size_hint_y=None)
+        self.body = BoxLayout(orientation="vertical", spacing=dp(12), size_hint_y=None)
         self.body.bind(minimum_height=self._sync_scroll_height)
         self.body_scroll.bind(height=self._sync_scroll_height)
 
@@ -78,7 +75,7 @@ class TrigGlassApp(App):
         self.root_box.add_widget(self.footer)
         self.stage.add_widget(self.root_box)
 
-        self.toast_box = AnchorLayout(anchor_x="center", anchor_y="top", padding=[dp(16), dp(22), dp(16), 0])
+        self.toast_box = AnchorLayout(anchor_x="center", anchor_y="top", padding=[dp(16), dp(20), dp(16), 0])
         self.stage.add_widget(self.toast_box)
 
         self._register_android_back_callback()
@@ -125,15 +122,17 @@ class TrigGlassApp(App):
         self.db.conn.execute("INSERT INTO achievements(code, unlocked_at) VALUES(?, ?)", (code, int(time.time())))
         self.db.conn.commit()
         title = next((t for c, t, _ in ACHIEVEMENTS if c == code), code)
-        self._show_toast(f"НАГРАДА ОТКРЫТА  ·  {title}")
+        self._show_toast(f"Достижение: {title}")
 
     def _show_toast(self, text):
         self.toast_box.clear_widgets()
-        pill = LiquidCard(self.T, radius=20, size_hint=(None, None), height=dp(40), width=min(Window.width - dp(32), dp(340)), padding=[dp(14), 0])
-        pill.add_widget(self.label(text, 12, self.T["ink"], True, 40, halign="center"))
+        pill = TapButton(
+            self.T, tone="primary", font_size=13, bold=True, button_height=38, radius=19,
+            text=text, size_hint=(None, None), width=min(Window.width - dp(32), dp(320))
+        )
         pill.opacity = 0.0
         self.toast_box.add_widget(pill)
-        anim = Animation(opacity=1.0, duration=0.2) + Animation(opacity=1.0, duration=2.2) + Animation(opacity=0.0, duration=0.3)
+        anim = Animation(opacity=1.0, duration=0.18) + Animation(opacity=1.0, duration=2.1) + Animation(opacity=0.0, duration=0.25)
         anim.bind(on_complete=lambda *_: self.toast_box.clear_widgets())
         anim.start(pill)
 
@@ -164,7 +163,6 @@ class TrigGlassApp(App):
     def toggle_theme(self):
         self.theme_name = "light" if self.theme_name == "dark" else "dark"
         Window.clearcolor = self.T["bg"]
-        self.backdrop.apply_theme(self.T)
         self.rebuild_header()
         if self.screen_state == "home":
             self.show_home()
@@ -238,12 +236,12 @@ class TrigGlassApp(App):
     def _on_request_close(self, *_args):
         return self._go_back() if platform == "android" else False
 
-    def label(self, text, size=14, color=None, bold=False, height=None, halign="left", **kwargs):
+    def label(self, text, size=15, color=None, bold=False, height=None, halign="left", mono=False, **kwargs):
         widget = Label(
-            text=text, font_name=FONT_MAIN, font_size=sp(size),
+            text=text, font_name=FONT_MATH if mono else FONT_UI, font_size=sp(size),
             color=color if color is not None else self.T["ink"], bold=bold,
             halign=halign, valign="middle", size_hint_y=None,
-            height=dp(height if height is not None else size * 1.8), **kwargs
+            height=dp(height if height is not None else size * 1.65), **kwargs
         )
         widget.bind(size=lambda inst, val: setattr(inst, "text_size", (max(dp(1), val[0]), None)))
         return widget
@@ -251,24 +249,24 @@ class TrigGlassApp(App):
     def rebuild_header(self):
         self.header_box.clear_widgets()
         row = BoxLayout(orientation="horizontal", spacing=dp(8))
-        row.add_widget(self.label("TRIG.", 24, self.T["ink"], True, 42))
+        row.add_widget(self.label("TRIG.", 24, self.T["ink"], True, 40))
         row.add_widget(Widget())
         streak = self._get_stat("streak")
-        row.add_widget(IconPillButton(
-            self.T, icon_name="bolt", count_text=str(streak), button_height=38,
-            size_hint_x=None, width=dp(66), on_release=lambda *_: self.show_achievements()
+        row.add_widget(IconPill(
+            self.T, icon_name="bolt", count_text=str(streak), button_height=36,
+            size_hint_x=None, width=dp(64), on_release=lambda *_: self.show_achievements()
         ))
         theme_icon = "sun" if self.theme_name == "dark" else "moon"
-        row.add_widget(IconPillButton(
-            self.T, icon_name=theme_icon, count_text="", button_height=38,
-            size_hint_x=None, width=dp(44), on_release=lambda *_: self.toggle_theme()
+        row.add_widget(IconPill(
+            self.T, icon_name=theme_icon, count_text="", button_height=36,
+            size_hint_x=None, width=dp(42), on_release=lambda *_: self.toggle_theme()
         ))
         self.header_box.add_widget(row)
     def reset_body(self):
         self.body.clear_widgets()
         self.body_scroll.scroll_y = 1.0
 
-    def set_footer(self, widgets, height=54):
+    def set_footer(self, widgets, height=52):
         self.footer.clear_widgets()
         self.footer.height = dp(height if widgets else 0)
         for w in widgets:
@@ -288,48 +286,42 @@ class TrigGlassApp(App):
 
         solved = self._solved_map()
         mastered = sum(1 for f in self.formulas if solved.get(f["name"], 0) > 0)
+        total = len(self.formulas)
         unlocked = len(self._unlocked_set())
 
-        hero = LiquidCard(self.T, orientation="vertical", padding=dp(16), spacing=dp(4), size_hint_y=None, height=dp(106))
-        hero.add_widget(self.label("ОСВОЕНО ФОРМУЛ", 10, self.T["muted"], True, 18))
-        hero.add_widget(self.label(f"{mastered} / {len(self.formulas)}", 28, self.T["ink"], True, 38))
-        hero.add_widget(self.label(f"Достижений открыто: {unlocked} из {len(ACHIEVEMENTS)}", 12, self.T["muted"], False, 22))
-        self.body.add_widget(hero)
+        summary = BoxLayout(orientation="vertical", spacing=dp(6), size_hint_y=None, height=dp(74))
+        summary.add_widget(self.label(f"Освоено {mastered} из {total}", 26, self.T["ink"], True, 36))
+        summary.add_widget(ThinProgress(self.T, ratio=(mastered / total if total else 0)))
+        summary.add_widget(self.label(f"Достижения: {unlocked} из {len(ACHIEVEMENTS)}", 13, self.T["muted"], False, 20))
+        self.body.add_widget(summary)
 
-        actions = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(8))
-        actions.add_widget(LiquidButton(self.T, text="СЛУЧАЙНЫЕ 10", primary=True, font_size=13, button_height=50, radius=18, on_release=lambda *_: self.start_random()))
-        actions.add_widget(LiquidButton(self.T, text="ВСЕ ФОРМУЛЫ", font_size=13, button_height=50, radius=18, on_release=lambda *_: self.show_catalog()))
+        actions = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
+        actions.add_widget(TapButton(self.T, tone="primary", text="Случайные 10", font_size=15, bold=True, button_height=50, radius=25, on_release=lambda *_: self.start_random()))
+        actions.add_widget(TapButton(self.T, tone="group", text="Все формулы", font_size=15, button_height=50, radius=25, on_release=lambda *_: self.show_catalog()))
         self.body.add_widget(actions)
 
-        self.body.add_widget(LiquidButton(
-            self.T, text=f"ДОСТИЖЕНИЯ   ·   {unlocked} / {len(ACHIEVEMENTS)}", font_size=12, button_height=46, radius=16,
-            on_release=lambda *_: self.show_achievements()
-        ))
-
-        self.body.add_widget(self.label("РАЗДЕЛЫ", 11, self.T["muted"], True, 24))
+        self.body.add_widget(self.label("Разделы", 13, self.T["muted"], True, 22))
+        group = GroupedSection(self.T)
         for sec in self.db.sections():
             items = self.db.by_section(sec)
             done = sum(1 for f in items if solved.get(f["name"], 0) > 0)
-            self.body.add_widget(LiquidButton(
-                self.T, text=f"{sec}   ·   {done}/{len(items)}", font_size=13, button_height=50, radius=16,
-                on_release=lambda _, s=sec: self.show_catalog(s)
-            ))
+            group.add_row(sec, detail=f"{done}/{len(items)}  ›", on_release=lambda _, s=sec: self.show_catalog(s))
+        self.body.add_widget(group)
 
     def show_achievements(self):
         self.screen_state = "achievements"
         self.set_footer([])
         self.reset_body()
         unlocked = self._unlocked_set()
-        self.body.add_widget(self.label(f"Достижения ({len(unlocked)}/{len(ACHIEVEMENTS)})", 24, self.T["ink"], True, 40))
-        self.body.add_widget(LiquidButton(self.T, text="←  НА ГЛАВНУЮ", font_size=12, button_height=44, radius=16, on_release=lambda *_: self.show_home()))
+
+        self.body.add_widget(TapButton(self.T, tone="group", text="‹  Назад", font_size=14, button_height=40, radius=20, halign="left", on_release=lambda *_: self.show_home()))
+        self.body.add_widget(self.label(f"Достижения · {len(unlocked)}/{len(ACHIEVEMENTS)}", 24, self.T["ink"], True, 36))
+
+        group = GroupedSection(self.T)
         for code, title, desc in ACHIEVEMENTS:
             is_open = code in unlocked
-            card = LiquidCard(self.T, orientation="vertical", padding=dp(14), spacing=dp(2), size_hint_y=None, height=dp(68))
-            card.opacity = 1.0 if is_open else 0.45
-            mark = "●  " if is_open else "○  "
-            card.add_widget(self.label(f"{mark}{title}", 14, self.T["ink"], True, 24))
-            card.add_widget(self.label(desc, 12, self.T["muted"], False, 20))
-            self.body.add_widget(card)
+            group.add_row(f"{title} — {desc}", detail="✓" if is_open else "—", dimmed=not is_open)
+        self.body.add_widget(group)
 
     def show_catalog(self, section=None):
         self.screen_state = "catalog"
@@ -338,14 +330,19 @@ class TrigGlassApp(App):
         self.set_footer([])
         self.reset_body()
         solved = self._solved_map()
-        self.body.add_widget(self.label(section or "Все формулы", 24, self.T["ink"], True, 40))
-        self.body.add_widget(LiquidButton(self.T, text="←  НА ГЛАВНУЮ", font_size=12, button_height=44, radius=16, on_release=lambda *_: self.show_home()))
+
+        self.body.add_widget(TapButton(self.T, tone="group", text="‹  Назад", font_size=14, button_height=40, radius=20, halign="left", on_release=lambda *_: self.show_home()))
+        self.body.add_widget(self.label(section or "Все формулы", 24, self.T["ink"], True, 36))
+
+        group = GroupedSection(self.T)
         for item in (self.db.by_section(section) if section else self.formulas):
-            mark = "✓  " if solved.get(item["name"], 0) > 0 else ""
-            self.body.add_widget(LiquidButton(
-                self.T, text=f"{mark}{item['name']}", font_size=14, button_height=50, radius=16,
+            done = solved.get(item["name"], 0) > 0
+            group.add_row(
+                item["name"],
+                detail="✓" if done else "›",
                 on_release=lambda _, f=item: self.start_formula(f, random_mode=False, section_back=section)
-            ))
+            )
+        self.body.add_widget(group)
     def start_random(self):
         pool = self.formulas[:]
         random.shuffle(pool)
@@ -363,37 +360,35 @@ class TrigGlassApp(App):
         self.used_hint = False
         self.reset_body()
 
-        card = LiquidCard(self.T, orientation="vertical", padding=dp(14), spacing=dp(4), size_hint_y=None, height=dp(104))
-        tag = f"СЕТ 10  ·  {self.queue_index + 1} / {len(self.queue)}" if random_mode else formula["section"].upper()
-        card.add_widget(self.label(tag, 10, self.T["muted"], True, 18))
-        card.add_widget(self.label(formula["name"], 19, self.T["ink"], True, 32))
-        card.add_widget(self.label(f"{pretty_math(formula['canonical'])}  =  ?", 14, self.T["muted"], False, 24))
-        self.body.add_widget(card)
+        back_txt = "‹  На главную" if random_mode else "‹  К списку"
+        back_fn = (lambda *_: self.show_home()) if random_mode else (lambda *_: self.show_catalog(self.current_section))
+        top_bar = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(8))
+        top_bar.add_widget(TapButton(self.T, tone="group", text=back_txt, font_size=13, button_height=36, radius=18, size_hint_x=None, width=dp(124), on_release=back_fn))
+        top_bar.add_widget(Widget())
+        tag = f"{self.queue_index + 1} из {len(self.queue)}" if random_mode else formula["section"]
+        top_bar.add_widget(self.label(tag, 13, self.T["muted"], False, 36, halign="right"))
+        self.body.add_widget(top_bar)
+
+        self.body.add_widget(self.label(formula["name"], 22, self.T["ink"], True, 32))
+        self.body.add_widget(self.label(f"{pretty_math(formula['canonical'])} = ?", 16, self.T["muted"], False, 24, mono=True))
 
         is_sci = self.input_mode == "scientific"
         shown_answer = pretty_math(answer_text) if is_sci else raw_math(answer_text)
         self.answer = TextInput(
-            text=shown_answer, hint_text="Нажимай кнопки ниже" if is_sci else "Печатай с клавиатуры",
-            multiline=False, readonly=is_sci, font_name=FONT_MAIN, font_size=sp(19),
+            text=shown_answer, hint_text="Введи правую часть" if is_sci else "Печатай с клавиатуры",
+            multiline=False, readonly=is_sci, font_name=FONT_MATH, font_size=sp(19),
             foreground_color=self.T["ink"], hint_text_color=self.T["muted"], cursor_color=self.T["ink"],
             selection_color=(0.5, 0.5, 0.5, 0.25), background_normal="", background_active="",
-            background_color=self.T["input_bg"], padding=[dp(14), dp(14)], size_hint_y=None, height=dp(54), write_tab=False
-        )
-        with self.answer.canvas.after:
-            self._bd_c = Color(*self.T["rim_outer"])
-            self._bd_l = Line(width=dp(1.3))
-        self.answer.bind(
-            pos=lambda i, _: setattr(self._bd_l, "rounded_rectangle", (i.x, i.y, i.width, i.height, dp(16), 36)),
-            size=lambda i, _: setattr(self._bd_l, "rounded_rectangle", (i.x, i.y, i.width, i.height, dp(16), 36))
+            background_color=self.T["group"], padding=[dp(14), dp(14)], size_hint_y=None, height=dp(54), write_tab=False
         )
         self.body.add_widget(self.answer)
 
-        self.feedback = self.label("", 13, self.T["ink"], False, 26)
+        self.feedback = self.label("", 13, self.T["muted"], False, 22)
         self.body.add_widget(self.feedback)
 
-        mode_row = BoxLayout(orientation="horizontal", size_hint_y=None, height=dp(44), spacing=dp(8))
-        mode_row.add_widget(LiquidButton(self.T, text="НАУЧНАЯ", primary=is_sci, font_size=11, button_height=42, radius=14, on_release=lambda *_: self.set_input_mode("scientific")))
-        mode_row.add_widget(LiquidButton(self.T, text="СИСТЕМНАЯ", primary=not is_sci, font_size=11, button_height=42, radius=14, on_release=lambda *_: self.set_input_mode("physical")))
+        mode_row = BoxLayout(orientation="horizontal", size_hint_y=None, height=dp(38), spacing=dp(6))
+        mode_row.add_widget(TapButton(self.T, tone="primary" if is_sci else "group", text="Научная", font_size=13, bold=is_sci, button_height=38, radius=19, on_release=lambda *_: self.set_input_mode("scientific")))
+        mode_row.add_widget(TapButton(self.T, tone="primary" if not is_sci else "group", text="Системная", font_size=13, bold=not is_sci, button_height=38, radius=19, on_release=lambda *_: self.set_input_mode("physical")))
         self.body.add_widget(mode_row)
 
         if is_sci:
@@ -401,15 +396,11 @@ class TrigGlassApp(App):
         else:
             Clock.schedule_once(lambda _dt: self._focus_answer(), 0.15)
 
-        back_txt = "←  НА ГЛАВНУЮ" if random_mode else "←  К СПИСКУ"
-        back_fn = (lambda *_: self.show_home()) if random_mode else (lambda *_: self.show_catalog(self.current_section))
-        self.body.add_widget(LiquidButton(self.T, text=back_txt, font_size=12, button_height=44, radius=14, on_release=back_fn))
-
         self.set_footer([
-            LiquidButton(self.T, text="ПРОВЕРИТЬ", primary=True, font_size=13, button_height=50, size_hint_x=0.46, radius=18, on_release=lambda *_: self.check_answer()),
-            LiquidButton(self.T, text="ОТВЕТ", font_size=12, button_height=50, size_hint_x=0.27, radius=18, on_release=lambda *_: self.reveal_answer()),
-            LiquidButton(self.T, text="СБРОС", font_size=12, button_height=50, size_hint_x=0.27, radius=18, on_release=lambda *_: self.clear_answer()),
-        ], height=54)
+            TapButton(self.T, tone="primary", text="Проверить", font_size=15, bold=True, button_height=50, size_hint_x=0.48, radius=25, on_release=lambda *_: self.check_answer()),
+            TapButton(self.T, tone="group", text="Ответ", font_size=14, button_height=50, size_hint_x=0.26, radius=25, on_release=lambda *_: self.reveal_answer()),
+            TapButton(self.T, tone="group", text="Сброс", font_size=14, button_height=50, size_hint_x=0.26, radius=25, on_release=lambda *_: self.clear_answer()),
+        ], height=52)
 
     def _focus_answer(self):
         if self.current and hasattr(self, "answer") and self.input_mode == "physical":
@@ -422,20 +413,22 @@ class TrigGlassApp(App):
             self.start_formula(self.current, self.random_mode, txt, self.current_section)
 
     def _add_keyboard(self):
+        funcs = {"sin(", "cos(", "tan(", "cot(", "√(", "asin(", "acos(", "atan(", "DEL"}
         keys = [
             ["7", "8", "9", "DEL"], ["4", "5", "6", "("], ["1", "2", "3", ")"], ["0", ".", "+", "−"],
             ["·", "÷", "²", "π"], ["sin(", "cos(", "tan(", "cot("], ["√(", "asin(", "acos(", "atan("], ["a", "b", "x", "^"],
         ]
-        grid = GridLayout(cols=4, spacing=dp(6), size_hint_y=None, row_default_height=dp(44), row_force_default=True)
+        grid = GridLayout(cols=4, spacing=dp(5), size_hint_y=None, row_default_height=dp(44), row_force_default=True)
         grid.bind(minimum_height=grid.setter("height"))
         for row in keys:
             for k in row:
-                shown = "СТЕРЕТЬ" if k == "DEL" else k
-                grid.add_widget(LiquidButton(self.T, text=shown, font_size=11 if len(shown) > 4 else 15, button_height=44, radius=12, on_release=lambda _, key=k: self._insert_key(key)))
+                shown = "⌫" if k == "DEL" else k
+                tone = "func" if k in funcs else "key"
+                grid.add_widget(TapButton(self.T, tone=tone, font_name=FONT_MATH, text=shown, font_size=15, button_height=44, radius=10, on_release=lambda _, key=k: self._insert_key(key)))
         self.body.add_widget(grid)
 
     def _insert_key(self, key):
-        self._bd_c.rgba = self.T["rim_outer"]
+        self.answer.background_color = self.T["group"]
         if key == "DEL":
             self.answer.text = self.answer.text[:-1]
             return self._focus_answer()
@@ -458,14 +451,14 @@ class TrigGlassApp(App):
     def clear_answer(self):
         self.answer.text = ""
         self.feedback.text = ""
-        self._bd_c.rgba = self.T["rim_outer"]
+        self.answer.background_color = self.T["group"]
         self._focus_answer()
 
     def check_answer(self):
         ok, msg = self.checker.check(raw_math(self.answer.text), self.current)
-        self.feedback.color = self.T["ok"] if ok else self.T["err"]
-        self.feedback.text = msg
-        self._bd_c.rgba = self.T["ok"] if ok else self.T["err"]
+        self.feedback.color = self.T["ok_fg"] if ok else self.T["err_fg"]
+        self.feedback.text = "Верно" if ok else "Ошибка в знаках или скобках"
+        self.answer.background_color = self.T["ok_bg"] if ok else self.T["err_bg"]
         if ok:
             if not self.used_hint:
                 self.db.record_result(self.current["name"], True)
@@ -479,7 +472,7 @@ class TrigGlassApp(App):
                 self.rebuild_header()
                 self._evaluate_achievements()
             if self.random_mode:
-                self.set_footer([LiquidButton(self.T, text="ДАЛЕЕ  →", primary=True, font_size=14, button_height=50, radius=18, on_release=lambda *_: self.next_random_formula())], height=54)
+                self.set_footer([TapButton(self.T, tone="primary", text="Далее  →", font_size=15, bold=True, button_height=50, radius=25, on_release=lambda *_: self.next_random_formula())], height=52)
         else:
             self.db.record_result(self.current["name"], False)
             self._set_stat("streak", 0)
@@ -497,16 +490,14 @@ class TrigGlassApp(App):
         self.reset_body()
         elapsed = int(time.monotonic() - self.round_start)
         self._evaluate_achievements(round_done=True, elapsed=elapsed)
-        card = LiquidCard(self.T, orientation="vertical", padding=dp(18), spacing=dp(6), size_hint_y=None, height=dp(136))
-        card.add_widget(self.label("СЕТ ЗАВЕРШЁН", 11, self.T["muted"], True, 20))
-        card.add_widget(self.label(f"{self.round_clean} / {len(self.queue)} чисто", 26, self.T["ink"], True, 38))
-        card.add_widget(self.label(f"Время: {elapsed // 60} мин {elapsed % 60} сек", 13, self.T["muted"], False, 24))
-        self.body.add_widget(card)
-        self.set_footer([LiquidButton(self.T, text="НА ГЛАВНУЮ", primary=True, font_size=14, button_height=50, radius=18, on_release=lambda *_: self.show_home())], height=54)
+        self.body.add_widget(self.label("Сет завершён", 14, self.T["muted"], False, 22))
+        self.body.add_widget(self.label(f"{self.round_clean} из {len(self.queue)} чисто", 28, self.T["ink"], True, 40))
+        self.body.add_widget(self.label(f"Время: {elapsed // 60} мин {elapsed % 60} сек", 15, self.T["muted"], False, 24))
+        self.set_footer([TapButton(self.T, tone="primary", text="На главную", font_size=15, bold=True, button_height=50, radius=25, on_release=lambda *_: self.show_home())], height=52)
 
     def on_stop(self):
         self.db.close()
 
 
 if __name__ == "__main__":
-    TrigGlassApp().run()
+    TrigNativeApp().run()
