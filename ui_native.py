@@ -91,8 +91,6 @@ def pretty_math(expr):
 def raw_math(expr):
     return expr.replace("²", "**2").replace("³", "**3").replace("·", "*").replace("×", "*").replace("÷", "/").replace("−", "-").replace("π", "pi").replace("√(", "sqrt(")
 class TapButton(Button):
-    """Кнопка только на canvas.before: без полос, без вложенных виджетов и с плавным нажатием."""
-
     def __init__(
         self,
         theme,
@@ -148,8 +146,6 @@ class TapButton(Button):
 
 
 class GlyphBox(Widget):
-    """Изолированный векторный значок (bolt, trophy, sun, moon) со своим canvas."""
-
     def __init__(self, glyph, color, cutout_color=(0, 0, 0, 1), size_dp=16, **kwargs):
         super().__init__(**kwargs)
         self.glyph = glyph
@@ -183,8 +179,6 @@ class GlyphBox(Widget):
                 Line(points=[cx, cy - r * 0.05, cx, cy - r * 0.75], width=dp(1.4))
                 Line(points=[cx - r * 0.45, cy - r * 0.75, cx + r * 0.45, cy - r * 0.75], width=dp(1.5), cap="round")
 class HeaderPill(ButtonBehavior, BoxLayout):
-    """Кликабельная капсула шапки: иконка и текст лежат рядом в BoxLayout без наложений."""
-
     def __init__(self, theme, glyph, text="", width_dp=64, **kwargs):
         super().__init__(
             orientation="horizontal",
@@ -220,13 +214,11 @@ class HeaderPill(ButtonBehavior, BoxLayout):
 
 
 class ThinProgress(Widget):
-    """Плавный анимированный прогресс-бар."""
-
     def __init__(self, theme, ratio=0.0, **kwargs):
         super().__init__(**kwargs)
         self.size_hint_y = None
         self.height = dp(6)
-        self._anim_ratio = 0.0
+        self._val = 0.0
         self.target_ratio = max(0.0, min(1.0, ratio))
         with self.canvas:
             Color(*theme["track"])
@@ -249,4 +241,4 @@ class ThinProgress(Widget):
         self._track.pos = self.pos
         self._track.size = self.size
         self._fill.pos = self.pos
-        self._fill.size = (self.width * getattr(self, "_val", 0.0), self.height)
+        self._fill.size = (self.width * self._val, self.height)
