@@ -1,3 +1,7 @@
+# Copyright (C) 2026 AkashaForge
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+
 # Canonical formulas are stored as safe SymPy-compatible expressions.
 # Alternative forms are mathematical equivalents accepted by the checker.
 FORMULAS = [
